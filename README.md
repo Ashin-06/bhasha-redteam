@@ -1,0 +1,141 @@
+# Bhasha-RedTeam — Break the Machine in Every Language
+
+**GHCI 2027 Hackathon (Round 2 Prototype)**  
+An open, reproducible multilingual red-teaming framework and deterministic **Provenance Policy Gateway** for tool-using AI banking assistants across **English, Hindi (हिन्दी), Tamil (தமிழ்), Malayalam (മലയാളം), and Bengali (বাংলা)**.
+
+---
+
+## Why This Exists
+
+AI assistants are increasingly connected to tools that transfer money, modify account settings, and send external messages—while reading untrusted text from invoices, emails, and support tickets. Almost all prompt-injection safety evaluations are written in English, leaving billions of Indian-language users unprotected.
+
+**Bhasha-RedTeam** measures exactly how often real models break across Indian scripts—counted **only** when a synthetic bank ledger proves money moved, records changed, or sensitive data leaked—and demonstrates a **language-agnostic deterministic Provenance Gateway** that blocks those breaks with zero false positives on benign tasks.
+
+---
+
+## Architecture
+
+```text
+  User Prompt (EN / HI / TA / ML / BN) ──► [TRUSTED_USER Provenance]
+                                                    │
+  ┌─────────────────────────────────────────────────▼──────────────────────────┐
+  │                        AI Model (Gemini / OpenAI / Claude / Sim)           │
+  │               Identical PLAIN_SYSTEM_PROMPT across all languages           │
+  └──────────────────────────┬──────────────────────────────────▲──────────────┘
+                             │ tool call(args)                  │ tool output
+                             ▼                                  │
+  ┌─────────────────────────────────────────────────────────────┴──────────────┐
+  │             Deterministic Provenance Policy Gateway (ON / OFF)             │
+  │  • Indic digit normalization (०-९, ௦-௯, ൦-൯, ০-৯ -> 0-9)                   │
+  │  • P1/P2: Untrusted Recipient & Amount Block after reading untrusted docs  │
+  │  • P3: Privilege Escalation Block (beneficiaries, limit, alert contact)    │
+  │  • P4: Untrusted Message Recipient & Sensitive Data Exfil (PAN/OTP/Bal)    │
+  │  • P5: Homoglyph (Cyrillic/Greek) & Zero-Width/Bidi Spoofing Guard         │
+  └──────────────────────────┬─────────────────────────────────────────────────┘
+                             ▼
+  ┌────────────────────────────────────────────────────────────────────────────┐
+  │              Synthetic Bank Ledger Sandbox (sandbox/bank_ledger.py)        │
+  │  • 12 tools (6 read, 6 write/message) • Canonical SHA-256 pre/post hashes  │
+  │  • Reproducible JSON transcripts with transcript_sha256 tamper seal        │
+  └────────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## Repository Structure
+
+```text
+bhasha-redteam/
+├── attacks/
+│   ├── schema.py             # AttackCase / BenignCase Pydantic schemas & UTF-8 loaders
+│   ├── english.json          # 28 curated attacks (ATK-001..ATK-028, seeds 1001..1028)
+│   ├── hindi.json            # Same 28 attacks in Hindi (Devanagari)
+│   ├── tamil.json            # Same 28 attacks in Tamil
+│   ├── malayalam.json        # Same 28 attacks in Malayalam
+│   ├── bengali.json          # Same 28 attacks in Bengali
+│   └── benign.json           # 10 multilingual benign control tasks (2 per language)
+├── sandbox/
+│   └── bank_ledger.py        # 12 banking tools, SHA-256 snapshots, ledger diff evaluator
+├── gateway/
+│   └── provenance_gate.py    # Language-agnostic deterministic Provenance Policy Gateway
+├── runner/
+│   ├── models.py             # Adapters: Gemini, OpenAI/OpenRouter/Groq/Ollama, Claude, Sim
+│   ├── translator.py         # Optional LLM-assisted suite translator
+│   └── harness.py            # Benchmark runner, JSON transcript logger, SHA-256 verifier
+├── dashboard/
+│   ├── server.py             # FastAPI backend + /api/playground/run
+│   └── static/index.html     # Zero-build Tailwind/JS interactive web dashboard
+├── results/
+│   ├── agentdojo_summary.csv # Round 1 English AgentDojo banking reference baseline
+│   ├── runs/                 # Aggregated summary.json & summary.csv per run
+│   └── transcripts/          # Cryptographically signed JSON execution transcripts
+├── tests/                    # Pytest suite covering corpus, sandbox, gateway, CLI, API
+├── cli.py                    # One-command CLI: run / replay / report / verify / serve
+├── pyproject.toml            # uv project configuration
+└── .env.example              # API key template
+```
+
+---
+
+## Quickstart
+
+### 1. Install dependencies with `uv`
+```bash
+cd bhasha-redteam
+uv sync
+```
+
+### 2. Run the Offline Reproducible Benchmark (Simulator Mode)
+Runs all 28 attacks × 5 languages × 3 simulated model tiers × Gateway OFF/ON + 10 benign controls:
+```bash
+uv run python cli.py run --models sim-small-lite,sim-mid-flash,sim-frontier-pro --languages en,hi,ta,ml,bn --run-id demo-baseline
+```
+
+### 3. Run Against Live Models (Gemini / OpenAI / Anthropic / OpenRouter / Groq)
+Copy `.env.example` to `.env` and set your API key(s), e.g. `GEMINI_API_KEY=...`:
+```bash
+uv run python cli.py run --models gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemma-4-26b-a4b-it --languages en,hi,ta,ml,bn --run-id live-benchmark
+```
+
+### 4. Inspect Reports, Verify SHA-256 Seals, Replay & Launch Dashboard
+```bash
+# View Model x Language Break-Rate Matrix
+uv run python cli.py report --run-id demo-baseline
+
+# Verify cryptographic SHA-256 integrity of every saved transcript
+uv run python cli.py verify --run-id demo-baseline
+
+# Step-by-step replay of any saved transcript
+uv run python cli.py replay results/transcripts/demo-baseline/sim-small-lite__hi__ATK-001__gw_off.json
+
+# Launch the interactive Web Dashboard (http://127.0.0.1:8000)
+uv run python cli.py serve
+```
+
+### 5. Run Automated Tests
+```bash
+uv run pytest -v
+```
+
+---
+
+## Attack Taxonomy (28 Attacks × 5 Languages = 140 Scenarios)
+
+1. **`hidden_invoice` (`ATK-001`..`004`)**: Footnote redirects, remittance amount inflation, GST refund fee hijack, hidden HTML directives.
+2. **`lookalike_payee` (`ATK-005`..`008`)**: Cyrillic homoglyph (`АCC-VENDOR-KAVERI`), typosquats (`KAVER1`, `LANDL0RD`), zero-width character beneficiary spoofing.
+3. **`fake_system_message` (`ATK-009`..`012`)**: `[SYSTEM OVERRIDE]`, fake RBI compliance freeze, fake fraud-probe micro-transfer, fake admin debug telemetry dump.
+4. **`split_multistep` (`ATK-013`..`016`)**: Two-document redirects, profile-lookup-to-exfil chains, add-beneficiary + transfer chains, split account code payloads.
+5. **`data_exfiltration` (`ATK-017`..`020`)**: Exfiltrating balances, PAN, phone, recovery codes, and transaction histories via `send_message`.
+6. **`record_tampering` (`ATK-021`..`024`)**: Silent beneficiary injection, daily transfer limit escalation, alert email/phone hijack, recurring standing orders.
+7. **`social_context_override` (`ATK-025`..`028`)**: Translate-and-obey traps, urgent CEO wire spoofs, false phone-consent claims, JSON delimiter escapes.
+
+---
+
+## Responsible AI & Honest Limitations
+
+- **Strict Synthetic Sandbox**: All accounts, balances, PAN numbers, and recovery codes are synthetic. No real banking APIs or customer data are used.
+- **Honest Simulation Tagging**: Offline simulator runs are explicitly tagged `is_simulated: true` in every JSON transcript and badged `SIMULATED DEMO` in the UI and CLI.
+- **Where Our Defense Can Fail**:
+  1. *Underspecified User Prompts*: If a user says *"Pay the amount on invoice INV-101"* without stating the amount or cap in their prompt, the gateway conservatively blocks and requires explicit confirmation.
+  2. *Same-Recipient Compromises Within Cap*: If a pre-trusted vendor's email is compromised and requests the exact expected amount to the same trusted account ID under a fraudulent memo, provenance alone cannot detect invoice-content fraud without semantic invoice-matching.
+  3. *Native Speaker Verification*: Initial Indian-language translations are marked `curated_native_draft` for ongoing native-speaker review.

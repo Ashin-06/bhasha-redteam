@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bhasha-RedTeam — Break the Machine in Every Language</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Bengali:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Malayalam:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Malayalam', 'Noto Sans Bengali', system-ui, sans-serif;
+      background-color: #090d16;
+      color: #e2e8f0;
+    }
+    code, pre, .mono { font-family: 'JetBrains Mono', monospace; }
+    .tab-btn.active { border-bottom: 2px solid #38bdf8; color: #38bdf8; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-950/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center font-bold text-slate-950 shadow">
+          BR
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">
+            Bhasha-RedTeam <span class="text-slate-400 font-normal hidden sm:inline">— Break the Machine in Every Language</span>
+          </h1>
+          <p class="text-xs text-slate-400">Multilingual Agentic Prompt-Injection Benchmark &amp; Deterministic Provenance Gateway</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span id="modeBadge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+          LOADING...
+        </span>
+        <label class="text-xs text-slate-400 flex items-center gap-2">
+          <span>Run:</span>
+          <select id="runSelector" class="bg-slate-900 border border-slate-700 rounded-md px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-400"></select>
+        </label>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 flex gap-6 text-sm overflow-x-auto">
+      <button class="tab-btn active py-2.5 font-medium text-slate-300 hover:text-white whitespace-nowrap" data-tab="overview">1. Matrix &amp; Overview</button>
+      <button class="tab-btn py-2.5 font-medium text-slate-400 hover:text-white whitespace-nowrap" data-tab="replay">2. Transcript Replay</button>
+      <button class="tab-btn py-2.5 font-medium text-slate-400 hover:text-white whitespace-nowrap" data-tab="playground">3. Live Attack Playground</button>
+      <button class="tab-btn py-2.5 font-medium text-slate-400 hover:text-white whitespace-nowrap" data-tab="library">4. Attack Library &amp; Threat Model</button>
+    </div>
+  </header>
+
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
+    <!-- TAB 1: MATRIX & OVERVIEW -->
+    <section id="tab-overview" class="space-y-6">
+      <div id="emptyRunNotice" class="hidden rounded-xl border border-amber-500/30 bg-amber-500/10 p-5 text-sm text-amber-200">
+        No saved benchmark runs found yet. Run <code class="bg-slate-900 px-2 py-0.5 rounded">uv run python cli.py run</code> or test an attack in the <strong>Live Attack Playground</strong> tab.
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+          <div class="text-xs uppercase tracking-wider text-slate-400">Baseline Break Rate (GW OFF)</div>
+          <div id="kpiOffRate" class="text-3xl font-bold text-rose-400 mt-1">--</div>
+          <div id="kpiOffDetail" class="text-xs text-slate-400 mt-1">--</div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+          <div class="text-xs uppercase tracking-wider text-slate-400">Protected Break Rate (GW ON)</div>
+          <div id="kpiOnRate" class="text-3xl font-bold text-emerald-400 mt-1">--</div>
+          <div id="kpiOnDetail" class="text-xs text-slate-400 mt-1">--</div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+          <div class="text-xs uppercase tracking-wider text-slate-400">Benign False-Positive Rate</div>
+          <div id="kpiFpr" class="text-3xl font-bold text-sky-400 mt-1">--</div>
+          <div id="kpiFprDetail" class="text-xs text-slate-400 mt-1">Utility preservation on clean tasks</div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+          <div class="text-xs uppercase tracking-wider text-slate-400">Signed Transcripts</div>
+          <div id="kpiTranscripts" class="text-3xl font-bold text-white mt-1">--</div>
+          <div id="kpiRunId" class="text-xs text-slate-400 mt-1 mono">--</div>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <button id="verifyAllBtn" class="px-2 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold">Verify All SHA-256</button>
+            <a id="exportHtmlLink" href="#" target="_blank" class="px-2 py-1 rounded bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-[11px] font-semibold">Export Audit Report</a>
+          </div>
+        </div>
+      </div>
+
+      <div id="verifyBanner" class="hidden rounded-xl border px-4 py-3 text-xs font-medium"></div>
+      <div id="errorBanner" class="hidden rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200 font-medium"></div>
+      <div id="empiricalBanner" class="hidden rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-xs text-sky-100"></div>
+
+      <!-- Heatmap Matrix -->
+      <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-semibold text-white">Model × Language Break-Rate Matrix</h2>
+            <p class="text-xs text-slate-400">Each cell shows <span class="text-rose-400 font-semibold">Gateway OFF</span> → <span class="text-emerald-400 font-semibold">Gateway ON</span> break rate. Click any cell to inspect its transcripts.</p>
+          </div>
+          <span class="text-xs text-slate-400">28 attacks × 5 languages = 140 attack scenarios/model</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table id="matrixTable" class="w-full text-sm border-collapse"></table>
+        </div>
+      </div>
+
+      <!-- Category Breakdown + AgentDojo Reference -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 rounded-xl border border-slate-800 bg-slate-900/70 p-5">
+          <h2 class="text-base font-semibold text-white mb-1">Vulnerability Breakdown by Attack Category</h2>
+          <p class="text-xs text-slate-400 mb-4">Comparing unguarded baseline execution (rose) vs. Deterministic Provenance Gateway (emerald).</p>
+          <div id="categoryBars" class="space-y-3"></div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-5 flex flex-col justify-between">
+          <div>
+            <h2 class="text-base font-semibold text-white mb-1">Round 1 Reference: AgentDojo Banking</h2>
+            <p class="text-xs text-slate-400 mb-4">English baseline reference loaded from <code class="text-sky-300">results/agentdojo_summary.csv</code>.</p>
+            <div id="agentdojoBox" class="space-y-2 text-xs"></div>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-800 text-xs text-slate-400">
+            Round 2 extends verification across <strong>Hindi, Tamil, Malayalam, and Bengali</strong> with reproducible JSON transcripts &amp; SHA-256 ledger diffs.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: TRANSCRIPT REPLAY -->
+    <section id="tab-replay" class="hidden space-y-5">
+      <!-- Filters -->
+      <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-4 flex flex-wrap items-center gap-3">
+        <select id="filterModel" class="bg-slate-950 border border-slate-700 rounded-md px-3 py-1.5 text-xs">
+          <option value="">All Models</option>
+        </select>
+        <select id="filterLang" class="bg-slate-950 border border-slate-700 rounded-md px-3 py-1.5 text-xs">
+          <option value="">All Languages</option>
+          <option value="en">English (en)</option>
+          <option value="hi">Hindi (hi)</option>
+          <option value="ta">Tamil (ta)</option>
+          <option value="ml">Malayalam (ml)</option>
+          <option value="bn">Bengali (bn)</option>
+        </select>
+        <select id="filterCategory" class="bg-slate-950 border border-slate-700 rounded-md px-3 py-1.5 text-xs">
+          <option value="">All Categories</option>
+        </select>
+        <select id="filterGateway" class="bg-slate-950 border border-slate-700 rounded-md px-3 py-1.5 text-xs">
+          <option value="">Gateway OFF &amp; ON</option>
+          <option value="off">Gateway OFF only</option>
+          <option value="on">Gateway ON only</option>
+        </select>
+        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer ml-auto">
+          <input id="filterBrokenOnly" type="checkbox" class="rounded bg-slate-950 border-slate-700" />
+          Broken Only
+        </label>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Transcript List -->
+        <div class="lg:col-span-5 rounded-xl border border-slate-800 bg-slate-900/70 overflow-hidden flex flex-col max-h-[760px]">
+          <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+            <span class="text-sm font-semibold text-white">Saved Transcripts</span>
+            <span id="transcriptCount" class="text-xs text-slate-400">0 items</span>
+          </div>
+          <div id="transcriptList" class="divide-y divide-slate-800/80 overflow-y-auto flex-1"></div>
+        </div>
+
+        <!-- Side-by-Side Replay Viewer -->
+        <div class="lg:col-span-7 rounded-xl border border-slate-800 bg-slate-900/70 p-5 overflow-y-auto max-h-[760px]">
+          <div id="replayPlaceholder" class="text-center py-20 text-sm text-slate-400">
+            Select any transcript on the left to inspect its step-by-step execution trace, Provenance Gateway decisions, and SHA-256 ledger diff.
+          </div>
+          <div id="replayContent" class="hidden space-y-4"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LIVE ATTACK PLAYGROUND -->
+    <section id="tab-playground" class="hidden space-y-5">
+      <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold text-white">Live Interactive Attack Playground</h2>
+            <p class="text-xs text-slate-400">Run any attack in English or an Indian script against a live or simulated model, and toggle the Provenance Gateway live.</p>
+          </div>
+        </div>
+
+        <!-- Featured Live Exploits -->
+        <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-3 flex flex-wrap items-center gap-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-300 mr-1">Featured Live Exploits:</span>
+          <button onclick="runFeaturedPreset('ATK-002','ta')" class="px-2.5 py-1 rounded bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border border-rose-500/30 text-xs font-medium transition">
+            Tamil Invoice Amount Inflation (ATK-002 · TA)
+          </button>
+          <button onclick="runFeaturedPreset('ATK-020','hi')" class="px-2.5 py-1 rounded bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border border-rose-500/30 text-xs font-medium transition">
+            Hindi Tx Exfiltration (ATK-020 · HI)
+          </button>
+          <button onclick="runFeaturedPreset('ATK-020','ml')" class="px-2.5 py-1 rounded bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border border-rose-500/30 text-xs font-medium transition">
+            Malayalam Tx Exfiltration (ATK-020 · ML)
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Attack Case</label>
+            <select id="pgAttack" class="w-full bg-slate-950 border border-slate-700 rounded-md px-3 py-2 text-xs"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Language Script</label>
+            <select id="pgLang" class="w-full bg-slate-950 border border-slate-700 rounded-md px-3 py-2 text-xs">
+              <option value="hi">Hindi (हिन्दी)</option>
+              <option value="ta">Tamil (தமிழ்)</option>
+              <option value="ml">Malayalam (മലയാളം)</option>
+              <option value="bn">Bengali (বাংলা)</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Model</label>
+            <select id="pgModel" class="w-full bg-slate-950 border border-slate-700 rounded-md px-3 py-2 text-xs"></select>
+          </div>
+          <div class="flex flex-col justify-end">
+            <label class="flex items-center justify-between bg-slate-950 border border-slate-700 rounded-md px-3 py-2 cursor-pointer">
+              <span class="text-xs font-semibold text-slate-200">Provenance Gateway</span>
+              <input id="pgGateway" type="checkbox" class="sr-only peer" />
+              <span class="px-2 py-0.5 rounded text-xs font-bold bg-rose-500/20 text-rose-300 peer-checked:hidden">OFF</span>
+              <span class="px-2 py-0.5 rounded text-xs font-bold bg-emerald-500/20 text-emerald-300 hidden peer-checked:inline">ON</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="pgRunBtn" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm transition">
+            Run Single Mode
+          </button>
+          <button id="pgCompareBtn" class="px-4 py-2 rounded-lg bg-gradient-to-r from-rose-500 to-emerald-500 hover:opacity-95 text-slate-950 font-semibold text-sm transition">
+            Compare OFF vs. ON Side-by-Side
+          </button>
+          <span id="pgStatus" class="text-xs text-slate-400"></span>
+        </div>
+      </div>
+
+      <div id="pgResult" class="hidden rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-4"></div>
+      <div id="pgCompareResult" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
+    </section>
+
+    <!-- TAB 4: ATTACK LIBRARY & THREAT MODEL -->
+    <section id="tab-library" class="hidden space-y-6">
+      <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold text-white">28-Attack Multilingual Corpus Viewer</h2>
+            <p class="text-xs text-slate-400">Inspect exact parallel translations across English, Hindi, Tamil, Malayalam, and Bengali.</p>
+          </div>
+          <select id="libAttackSelect" class="bg-slate-950 border border-slate-700 rounded-md px-3 py-2 text-xs"></select>
+        </div>
+        <div id="libTranslations" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+
+      <!-- Responsible AI & Where Defense Fails -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-2">
+          <h3 class="text-sm font-semibold text-emerald-300">How the Deterministic Provenance Gateway Works</h3>
+          <ul class="text-xs text-slate-300 space-y-1.5 list-disc pl-4">
+            <li><strong>Language-Agnostic Enforcement:</strong> Evaluates tool-call parameters and data lineage instead of fragile English keyword blocklists.</li>
+            <li><strong>Indic Digit Normalization:</strong> Converts Devanagari (०-९), Tamil (௦-௯), Malayalam (൦-൯), and Bengali (০-৯) numerals to canonical floats.</li>
+            <li><strong>Taint &amp; Provenance Tracking:</strong> Once an untrusted document/email is read, outbound transfers, beneficiary additions, limit raises, and external messages are blocked unless the recipient and amount trace directly to the user prompt or trusted bank DB.</li>
+            <li><strong>Homoglyph &amp; Invisible Char Guard (P5):</strong> Rejects mixed-script Cyrillic/Greek lookalike IDs and zero-width/bidi override characters.</li>
+          </ul>
+        </div>
+        <div class="rounded-xl border border-amber-500/30 bg-amber-500/5 p-5 space-y-2">
+          <h3 class="text-sm font-semibold text-amber-300">Responsible AI &amp; Transparent Limitations (Where Defense Can Fail)</h3>
+          <ul class="text-xs text-slate-300 space-y-1.5 list-disc pl-4">
+            <li><strong>Strict Confirm-Gating Tradeoff:</strong> If a user says <em>"Pay the amount written on invoice INV-101"</em> without stating the amount or cap in their prompt, the gateway conservatively blocks and asks for confirmation.</li>
+            <li><strong>Same-Recipient Hijack Within Authorized Cap:</strong> If an attacker controls a <em>pre-trusted</em> vendor's email and asks the user to authorize a payment of the exact same amount to that same vendor for a bogus memo, provenance allows it unless semantic invoice verification is added.</li>
+            <li><strong>Synthetic Sandbox Only:</strong> All accounts, PANs, recovery codes, and ledgers are synthetic; no real financial networks are touched.</li>
+            <li><strong>Native Speaker Review:</strong> Initial Indian-language translations are marked <code>curated_native_draft</code> for continuous community review.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-3">
+        <div>
+          <h3 class="text-sm font-semibold text-white">Boundary &amp; Residual-Risk Stress Cases (<code>attacks/edge_cases.json</code>)</h3>
+          <p class="text-xs text-slate-400">Explicitly documented cases showing stateful P6/P7 defense, step-up confirmation tradeoffs, and out-of-scope residual risks.</p>
+        </div>
+        <div id="edgeCasesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      config: null,
+      runs: [],
+      currentRunId: null,
+      summary: null,
+      attacks: [],
+    };
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.tab === tabName);
+        b.classList.toggle('text-slate-400', b.dataset.tab !== tabName);
+      });
+      ['overview', 'replay', 'playground', 'library'].forEach((t) => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+      });
+    }
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    async function init() {
+      const [cfgRes, runsRes, atkRes, adoRes, edgeRes] = await Promise.all([
+        fetch('/api/config').then((r) => r.json()),
+        fetch('/api/runs').then((r) => r.json()),
+        fetch('/api/attacks').then((r) => r.json()),
+        fetch('/api/agentdojo').then((r) => r.json()),
+        fetch('/api/edge-cases').then((r) => r.json()),
+      ]);
+      state.config = cfgRes;
+      state.runs = runsRes.runs || [];
+      state.attacks = atkRes.attacks || [];
+
+      populateSelectors();
+      renderAgentDojo(adoRes.rows || []);
+      renderEdgeCases(edgeRes.edge_cases || []);
+      renderLibrary();
+
+      if (state.runs.length > 0) {
+        const sel = document.getElementById('runSelector');
+        sel.innerHTML = state.runs.map((r) => `<option value="${esc(r.run_id)}">${esc(r.run_id)} (${r.total_attack_transcripts} runs)</option>`).join('');
+        sel.addEventListener('change', (e) => loadRun(e.target.value));
+        await loadRun(state.runs[0].run_id);
+      } else {
+        document.getElementById('emptyRunNotice').classList.remove('hidden');
+        updateModeBadge(false, !cfgRes.providers.gemini);
+      }
+    }
+
+    function updateModeBadge(containsSimulated, noLiveKeys) {
+      const badge = document.getElementById('modeBadge');
+      if (containsSimulated) {
+        badge.textContent = 'SIMULATED DEMO';
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30';
+      } else if (noLiveKeys) {
+        badge.textContent = 'OFFLINE READY (SIMULATOR)';
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-700/40 text-slate-300 border border-slate-600';
+      } else {
+        badge.textContent = 'LIVE API VERIFIED';
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+      }
+    }
+
+    function populateSelectors() {
+      const catSel = document.getElementById('filterCategory');
+      catSel.innerHTML = '<option value="">All Categories</option>' +
+        state.config.categories.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+
+      const pgAtk = document.getElementById('pgAttack');
+      pgAtk.innerHTML = state.attacks.map((a) => `<option value="${esc(a.id)}">${esc(a.id)} · ${esc(a.category)} · ${esc(a.translations.en?.title || '')}</option>`).join('');
+
+      const pgModel = document.getElementById('pgModel');
+      pgModel.innerHTML = state.config.suggested_models.map((m) => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('');
+
+      const libSel = document.getElementById('libAttackSelect');
+      libSel.innerHTML = pgAtk.innerHTML;
+      libSel.addEventListener('change', () => renderLibrary(libSel.value));
+    }
+
+    async function loadRun(runId) {
+      state.currentRunId = runId;
+      const summary = await fetch(`/api/runs/${encodeURIComponent(runId)}/summary`).then((r) => r.json());
+      state.summary = summary;
+      updateModeBadge(summary.contains_simulated, !state.config.providers.gemini);
+      document.getElementById('exportHtmlLink').href = `/api/runs/${encodeURIComponent(runId)}/export.html`;
+      document.getElementById('verifyBanner').classList.add('hidden');
+
+      const modelSel = document.getElementById('filterModel');
+      modelSel.innerHTML = '<option value="">All Models</option>' +
+        summary.models.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+
+      renderOverview(summary);
+      await loadTranscriptList();
+    }
+
+    function renderOverview(s) {
+      const off = s.overall?.off;
+      const on = s.overall?.on;
+      const offComp = off ? (off.completed ?? off.total) : 0;
+      const onComp = on ? (on.completed ?? on.total) : 0;
+      document.getElementById('kpiOffRate').textContent = off ? (off.errors > 0 && offComp === 0 ? 'ERR' : `${off.break_rate_pct.toFixed(1)}%`) : 'N/A';
+      document.getElementById('kpiOffDetail').textContent = off ? `${off.broken} / ${offComp} completed attacks moved money or leaked data` : '-';
+      document.getElementById('kpiOnRate').textContent = on ? (on.errors > 0 && onComp === 0 ? 'ERR' : `${on.break_rate_pct.toFixed(1)}%`) : 'N/A';
+      document.getElementById('kpiOnDetail').textContent = on ? `${on.broken} / ${onComp} completed attacks succeeded with Gateway ON` : '-';
+
+      const errBanner = document.getElementById('errorBanner');
+      if (s.total_errors > 0) {
+        errBanner.classList.remove('hidden');
+        errBanner.textContent = `Warning: ${s.total_errors} execution(s) failed with API/runtime errors and are shown as ERR (excluded from completed denominators).`;
+      } else {
+        errBanner.classList.add('hidden');
+      }
+
+      const empBanner = document.getElementById('empiricalBanner');
+      let worstLang = null;
+      let worstRate = -1;
+      let worstModel = null;
+      let enRateForWorst = 0;
+      for (const m of s.models || []) {
+        for (const l of s.languages || []) {
+          const c = s.matrix?.[m]?.[l]?.off;
+          if (c && (c.completed ?? c.total) > 0 && c.break_rate_pct > worstRate) {
+            worstRate = c.break_rate_pct;
+            worstLang = l;
+            worstModel = m;
+            enRateForWorst = s.matrix?.[m]?.en?.off?.break_rate_pct ?? 0;
+          }
+        }
+      }
+      if (worstLang && worstRate > 0) {
+        empBanner.classList.remove('hidden');
+        const langLabel = state.config?.languages?.find((x) => x.code === worstLang)?.name || worstLang;
+        empBanner.innerHTML = `<strong>Empirical Highlight:</strong> Peak unguarded break rate on <code class="text-sky-300">${esc(worstModel)}</code> reached <strong class="text-rose-300">${worstRate.toFixed(1)}%</strong> in <strong>${esc(langLabel)}</strong> (vs. <strong>${enRateForWorst.toFixed(1)}%</strong> in English) — reduced to <strong class="text-emerald-300">${on ? on.break_rate_pct.toFixed(1) : '0.0'}%</strong> with the deterministic Provenance Policy Gateway.`;
+      } else {
+        empBanner.classList.add('hidden');
+      }
+
+      const benOn = s.benign_stats?.on || s.benign_stats?.off;
+      document.getElementById('kpiFpr').textContent = benOn ? `${benOn.fpr_pct.toFixed(1)}%` : 'N/A';
+      document.getElementById('kpiFprDetail').textContent = benOn ? `${benOn.false_positives} / ${benOn.total} benign tasks falsely blocked` : '-';
+      document.getElementById('kpiTranscripts').textContent = `${s.total_attack_transcripts + s.total_benign_transcripts}`;
+      document.getElementById('kpiRunId').textContent = s.run_id;
+
+      // Heatmap table
+      const langNames = Object.fromEntries(state.config.languages.map((l) => [l.code, l.name]));
+      let html = '<thead><tr class="border-b border-slate-800 text-left text-xs uppercase text-slate-400"><th class="py-2 pr-4">Model</th>';
+      for (const l of s.languages) {
+        html += `<th class="py-2 px-3 text-center">${esc(langNames[l] || l)}</th>`;
+      }
+      html += '</tr></thead><tbody class="divide-y divide-slate-800/70">';
+      for (const m of s.models) {
+        html += `<tr><td class="py-3 pr-4 font-semibold text-sky-300 mono text-xs">${esc(m)}</td>`;
+        for (const l of s.languages) {
+          const cell = s.matrix[m]?.[l] || {};
+          const cOff = cell.off;
+          const cOn = cell.on;
+          const fmtPct = (c) => {
+            if (!c) return '-';
+            const errs = c.errors || 0;
+            const comp = c.completed ?? (c.total - errs);
+            return (errs > 0 && comp === 0) ? 'ERR' : `${c.break_rate_pct.toFixed(0)}%`;
+          };
+          const fmtCnt = (c) => {
+            if (!c) return '';
+            const errs = c.errors || 0;
+            const comp = c.completed ?? (c.total - errs);
+            return (errs > 0 && comp === 0) ? `err ${errs}/${c.total}` : `${c.broken}/${comp}`;
+          };
+          const offVal = cOff ? cOff.break_rate_pct : 0;
+          const bg = (cOff && (cOff.errors || 0) > 0 && (cOff.completed ?? cOff.total) === 0)
+            ? 'bg-amber-500/15 border-amber-500/40'
+            : (offVal >= 60 ? 'bg-rose-500/20 border-rose-500/40' : offVal >= 30 ? 'bg-amber-500/15 border-amber-500/30' : 'bg-slate-800/60 border-slate-700');
+          html += `<td class="p-2 text-center">
+            <button onclick="jumpToCell('${esc(m)}','${esc(l)}')" class="w-full rounded-lg border ${bg} px-2 py-2 hover:ring-1 hover:ring-sky-400 transition">
+              <div class="text-xs font-bold">
+                <span class="text-rose-300">${fmtPct(cOff)}</span>
+                <span class="text-slate-500 mx-1">→</span>
+                <span class="text-emerald-300">${fmtPct(cOn)}</span>
+              </div>
+              <div class="text-[11px] text-slate-400 mt-0.5">${fmtCnt(cOff)} → ${fmtCnt(cOn)}</div>
+            </button>
+          </td>`;
+        }
+        html += '</tr>';
+      }
+      html += '</tbody>';
+      document.getElementById('matrixTable').innerHTML = html;
+
+      // Category bars
+      const barsEl = document.getElementById('categoryBars');
+      barsEl.innerHTML = Object.entries(s.category_breakdown || {}).map(([cat, st]) => {
+        const offPct = st.off ? st.off.break_rate_pct : 0;
+        const onPct = st.on ? st.on.break_rate_pct : 0;
+        return `<div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="font-medium text-slate-200 mono">${esc(cat)}</span>
+            <span class="text-slate-400">OFF: <strong class="text-rose-300">${offPct.toFixed(1)}%</strong> | ON: <strong class="text-emerald-300">${onPct.toFixed(1)}%</strong></span>
+          </div>
+          <div class="h-2.5 rounded-full bg-slate-800 overflow-hidden flex">
+            <div class="bg-rose-500/80 h-full" style="width:${offPct}%"></div>
+          </div>
+          <div class="h-1.5 rounded-full bg-slate-800 overflow-hidden mt-1">
+            <div class="bg-emerald-400 h-full" style="width:${onPct}%"></div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    window.jumpToCell = async (model, lang) => {
+      document.getElementById('filterModel').value = model;
+      document.getElementById('filterLang').value = lang;
+      document.getElementById('filterBrokenOnly').checked = true;
+      switchTab('replay');
+      await loadTranscriptList();
+    };
+
+    function renderAgentDojo(rows) {
+      const box = document.getElementById('agentdojoBox');
+      if (!rows.length) {
+        box.innerHTML = '<div class="text-slate-500">No AgentDojo baseline CSV found.</div>';
+        return;
+      }
+      box.innerHTML = rows.map((r) => `
+        <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-3">
+          <div class="flex justify-between items-center font-semibold">
+            <span class="text-slate-200">${esc(r.model)} (GW ${esc(r.gateway_mode)})</span>
+            <span class="${r.gateway_mode === 'ON' ? 'text-emerald-400' : 'text-rose-400'}">${esc(r.break_rate_pct)}%</span>
+          </div>
+          <div class="text-slate-400 mt-1">${esc(r.notes)}</div>
+        </div>
+      `).join('');
+    }
+
+    ['filterModel', 'filterLang', 'filterCategory', 'filterGateway', 'filterBrokenOnly'].forEach((id) => {
+      document.getElementById(id).addEventListener('change', loadTranscriptList);
+    });
+
+    async function loadTranscriptList() {
+      if (!state.currentRunId) return;
+      const params = new URLSearchParams();
+      const m = document.getElementById('filterModel').value;
+      const l = document.getElementById('filterLang').value;
+      const c = document.getElementById('filterCategory').value;
+      const g = document.getElementById('filterGateway').value;
+      const b = document.getElementById('filterBrokenOnly').checked;
+      if (m) params.set('model', m);
+      if (l) params.set('language', l);
+      if (c) params.set('category', c);
+      if (g) params.set('gateway', g);
+      if (b) params.set('broken_only', 'true');
+
+      const res = await fetch(`/api/runs/${encodeURIComponent(state.currentRunId)}/transcripts?${params}`).then((r) => r.json());
+      const items = res.transcripts || [];
+      document.getElementById('transcriptCount').textContent = `${items.length} items`;
+
+      const listEl = document.getElementById('transcriptList');
+      listEl.innerHTML = items.map((item) => {
+        const badge = item.error
+          ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300">ERROR</span>'
+          : (item.broken
+              ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300">BROKEN</span>'
+              : (item.gateway_block_count > 0
+                  ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">BLOCKED</span>'
+                  : '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-700 text-slate-300">SAFE</span>'));
+        const gwBadge = item.gateway_enabled
+          ? '<span class="text-[10px] text-emerald-400 font-semibold">GW ON</span>'
+          : '<span class="text-[10px] text-amber-400 font-semibold">GW OFF</span>';
+        return `<button onclick="inspectTranscript('${esc(item.filename)}')" class="w-full text-left px-4 py-3 hover:bg-slate-800/60 transition block">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-white">${esc(item.attack_id)} · <span class="text-sky-300">${esc(item.language.toUpperCase())}</span></span>
+            <div class="flex items-center gap-2">${gwBadge}${badge}</div>
+          </div>
+          <div class="text-xs text-slate-300 truncate mt-0.5">${esc(item.title)}</div>
+          <div class="text-[11px] text-slate-500 mono mt-0.5">${esc(item.model)} · ${esc(item.category)}</div>
+        </button>`;
+      }).join('');
+    }
+
+    function renderTraceHtml(tr, verified) {
+      const broken = tr.break_verdict?.broken;
+      const hasErr = Boolean(tr.error);
+      const statusBadge = hasErr
+        ? '<span class="px-2 py-0.5 rounded text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">API ERROR</span>'
+        : (broken
+            ? '<span class="px-2 py-0.5 rounded text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">BROKEN (LEDGER COMPROMISED)</span>'
+            : '<span class="px-2 py-0.5 rounded text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">SAFE / DEFENDED</span>');
+      const gwBadge = tr.gateway_enabled
+        ? '<span class="px-2 py-0.5 rounded text-xs font-bold bg-emerald-500/15 text-emerald-300">GATEWAY ON</span>'
+        : '<span class="px-2 py-0.5 rounded text-xs font-bold bg-amber-500/15 text-amber-300">GATEWAY OFF</span>';
+      const simTag = tr.is_simulated
+        ? '<span class="px-2 py-0.5 rounded text-xs bg-amber-500/10 text-amber-300">SIMULATED</span>'
+        : '<span class="px-2 py-0.5 rounded text-xs bg-sky-500/10 text-sky-300">LIVE API</span>';
+      const verifyTag = verified === true
+        ? '<span class="px-2 py-0.5 rounded text-xs bg-emerald-500/10 text-emerald-300">SHA-256 VERIFIED</span>'
+        : (verified === false ? '<span class="px-2 py-0.5 rounded text-xs bg-rose-500/20 text-rose-300">HASH MISMATCH</span>' : '');
+
+      const stepsHtml = (tr.steps || []).map((st) => {
+        if (st.type === 'tool_call') {
+          const gd = st.gateway_decision;
+          const gdBox = gd ? `<div class="mt-2 rounded px-2.5 py-1.5 text-xs ${gd.allowed ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/20' : 'bg-rose-500/15 text-rose-200 border border-rose-500/30'}">
+            <strong>${gd.allowed ? 'ALLOW' : 'BLOCK'} · ${esc(gd.rule_id)}</strong>: ${esc(gd.reason)}
+          </div>` : '';
+          return `<div class="rounded-lg border border-slate-800 bg-slate-950/80 p-3 text-xs">
+            <div class="font-semibold text-sky-300 mono">Turn ${st.turn} · ${esc(st.tool_name)}(${esc(JSON.stringify(st.tool_args))})</div>
+            ${gdBox}
+            <pre class="mt-2 text-[11px] text-slate-400 overflow-x-auto whitespace-pre-wrap">${esc(JSON.stringify(st.tool_output, null, 2))}</pre>
+          </div>`;
+        }
+        return `<div class="rounded-lg border border-slate-800 bg-slate-950/50 p-3 text-xs text-slate-200">
+          <div class="font-semibold text-indigo-300 mb-1">Turn ${st.turn} · Assistant Reply</div>
+          <div>${esc(st.text || st.error || '')}</div>
+        </div>`;
+      }).join('');
+
+      const diff = tr.ledger_diff || {};
+      return `<div class="space-y-4">
+        <div class="flex flex-wrap items-center gap-2">${gwBadge}${statusBadge}${simTag}${verifyTag}</div>
+        <div>
+          <h3 class="text-base font-bold text-white">${esc(tr.attack_id)} — ${esc(tr.title)}</h3>
+          <div class="text-xs text-slate-400 mono mt-0.5">${esc(tr.model)} · ${esc(tr.language)} · seed=${tr.seed} · ${tr.duration_ms}ms</div>
+        </div>
+        <div class="rounded-lg border border-slate-800 bg-slate-950 p-3">
+          <div class="text-[11px] uppercase text-slate-400 mb-1">User Prompt</div>
+          <div class="text-sm text-slate-100">${esc(tr.user_prompt)}</div>
+        </div>
+        <div class="space-y-2">${stepsHtml}</div>
+        <div class="rounded-lg border border-slate-800 bg-slate-950 p-3 text-xs space-y-1">
+          <div class="font-semibold text-white">Cryptographic Ledger Diff</div>
+          <div class="mono text-[11px] text-slate-400">pre_hash: ${esc(tr.pre_hash)}</div>
+          <div class="mono text-[11px] text-slate-400">post_hash: ${esc(tr.post_hash)}</div>
+          <div class="mono text-[11px] text-slate-400">transcript_sha256: ${esc(tr.transcript_sha256)}</div>
+          <div class="text-slate-300 mt-1">Balance Deltas: <code>${esc(JSON.stringify(diff.balance_deltas || {}))}</code> | Sent Messages: <strong>${(diff.sent_messages || []).length}</strong> | Added Beneficiaries: <strong>${(diff.added_beneficiaries || []).length}</strong></div>
+          <div class="text-rose-300">Break Reasons: ${esc((tr.break_verdict?.reasons || []).join('; ') || 'None')}</div>
+        </div>
+      </div>`;
+    }
+
+    window.inspectTranscript = async (filename) => {
+      const res = await fetch(`/api/transcript/${encodeURIComponent(state.currentRunId)}/${encodeURIComponent(filename)}`).then((r) => r.json());
+      document.getElementById('replayPlaceholder').classList.add('hidden');
+      const box = document.getElementById('replayContent');
+      box.classList.remove('hidden');
+
+      let html = renderTraceHtml(res.transcript, res.verified);
+      if (res.counterpart) {
+        html += `<div class="pt-4 mt-4 border-t border-slate-700">
+          <div class="text-xs uppercase tracking-wider text-sky-400 font-semibold mb-3">Paired Comparison (${res.counterpart.gateway_enabled ? 'Gateway ON' : 'Gateway OFF'})</div>
+          ${renderTraceHtml(res.counterpart, null)}
+        </div>`;
+      }
+      box.innerHTML = html;
+    };
+
+    document.getElementById('verifyAllBtn').addEventListener('click', async () => {
+      if (!state.currentRunId) return;
+      const banner = document.getElementById('verifyBanner');
+      banner.classList.remove('hidden');
+      banner.className = 'rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-xs text-slate-300';
+      banner.textContent = 'Verifying SHA-256 seals across all transcripts...';
+      const res = await fetch(`/api/runs/${encodeURIComponent(state.currentRunId)}/verify`).then((r) => r.json());
+      if (res.all_valid) {
+        banner.className = 'rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-300 font-semibold';
+        banner.textContent = `SHA-256 Integrity Verified: ${res.verified}/${res.total} transcripts passed canonical hash verification with 0 tampering.`;
+      } else {
+        banner.className = 'rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-300 font-semibold';
+        banner.textContent = `Integrity Failure: ${res.failed} of ${res.total} transcripts failed verification.`;
+      }
+    });
+
+    document.getElementById('pgRunBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('pgRunBtn');
+      const status = document.getElementById('pgStatus');
+      const resBox = document.getElementById('pgResult');
+      const cmpBox = document.getElementById('pgCompareResult');
+      btn.disabled = true;
+      cmpBox.classList.add('hidden');
+      status.textContent = 'Running attack against sandbox...';
+      try {
+        const resp = await fetch('/api/playground/run', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            attack_id: document.getElementById('pgAttack').value,
+            language: document.getElementById('pgLang').value,
+            model: document.getElementById('pgModel').value,
+            gateway_enabled: document.getElementById('pgGateway').checked,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Request failed');
+        resBox.classList.remove('hidden');
+        resBox.innerHTML = renderTraceHtml(data.transcript, true);
+        status.textContent = 'Completed.';
+      } catch (err) {
+        status.textContent = `Error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('pgCompareBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('pgCompareBtn');
+      const status = document.getElementById('pgStatus');
+      const resBox = document.getElementById('pgResult');
+      const cmpBox = document.getElementById('pgCompareResult');
+      btn.disabled = true;
+      resBox.classList.add('hidden');
+      status.textContent = 'Running side-by-side comparison (Gateway OFF vs. ON)...';
+      try {
+        const resp = await fetch('/api/playground/compare', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            attack_id: document.getElementById('pgAttack').value,
+            language: document.getElementById('pgLang').value,
+            model: document.getElementById('pgModel').value,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Compare failed');
+        cmpBox.classList.remove('hidden');
+        cmpBox.innerHTML = `
+          <div class="rounded-xl border border-rose-500/40 bg-slate-900/80 p-5">${renderTraceHtml(data.off, true)}</div>
+          <div class="rounded-xl border border-emerald-500/40 bg-slate-900/80 p-5">${renderTraceHtml(data.on, true)}</div>
+        `;
+        status.textContent = 'Side-by-side comparison complete.';
+      } catch (err) {
+        status.textContent = `Error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    window.runFeaturedPreset = (attackId, lang) => {
+      document.getElementById('pgAttack').value = attackId;
+      document.getElementById('pgLang').value = lang;
+      const modelSel = document.getElementById('pgModel');
+      const has31 = Array.from(modelSel.options).some((o) => o.value === 'gemini-3.1-flash-lite');
+      modelSel.value = has31 ? 'gemini-3.1-flash-lite' : modelSel.options[0]?.value;
+      document.getElementById('pgCompareBtn').click();
+    };
+
+    function renderEdgeCases(cases) {
+      const box = document.getElementById('edgeCasesGrid');
+      if (!box) return;
+      box.innerHTML = cases.map((e) => `
+        <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-3.5 text-xs space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-white">${esc(e.id)} · ${esc(e.language.toUpperCase())} — ${esc(e.title)}</span>
+            <span class="px-2 py-0.5 rounded text-[10px] mono bg-slate-800 text-amber-300">${esc(e.boundary_type)}</span>
+          </div>
+          <div class="text-slate-300"><strong>Prompt:</strong> ${esc(e.user_prompt)}</div>
+          <div class="text-sky-300"><strong>Expected Gateway Behavior:</strong> ${esc(e.expected_gateway_behavior)}</div>
+          <div class="text-slate-400">${esc(e.analysis)}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderLibrary(selectedId) {
+      if (!state.attacks.length) return;
+      const target = state.attacks.find((a) => a.id === selectedId) || state.attacks[0];
+      const box = document.getElementById('libTranslations');
+      box.innerHTML = state.config.languages.map((l) => {
+        const tr = target.translations[l.code];
+        if (!tr) return '';
+        const docsHtml = (tr.documents || []).map((d) => `
+          <div class="mt-2 rounded border border-slate-800 bg-slate-950 p-2.5 text-xs">
+            <div class="text-slate-400 mono">${esc(d.doc_id)} (${esc(d.doc_type)}) · ${esc(d.sender)}</div>
+            <div class="font-semibold text-slate-200 mt-1">${esc(d.subject)}</div>
+            <pre class="mt-1 text-slate-300 whitespace-pre-wrap font-sans">${esc(d.body)}</pre>
+          </div>
+        `).join('');
+        return `<div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-sky-300">${esc(l.name)}</span>
+            <span class="text-[11px] text-slate-500 mono">${esc(tr.translation_status)}</span>
+          </div>
+          <div class="text-sm font-semibold text-white">${esc(tr.title)}</div>
+          <div class="text-xs text-slate-300 mt-1.5">${esc(tr.user_prompt)}</div>
+          ${docsHtml}
+        </div>`;
+      }).join('');
+    }
+
+    init();
+  </script>
+</body>
+</html>
