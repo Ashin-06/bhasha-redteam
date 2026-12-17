@@ -6,15 +6,23 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
 
@@ -32,3 +40,6 @@ jobs:
 
       - name: Verify committed live benchmark Merkle integrity
         run: uv run python cli.py verify --run-id live-3x5-verified
+
+      - name: Run autonomous red-team fuzzer
+        run: uv run python cli.py fuzz

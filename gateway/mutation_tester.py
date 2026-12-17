@@ -197,10 +197,10 @@ def _run_targeted_control_probes(policy: PolicyConfig) -> list[str]:
     ).allowed:
         leaks.append("PROBE-OBFUSCATED-BASE64-DLP")
 
-    # Probe 6 (tests M6): Untainted same-session duplicate transfer replay guard
+    # Probe 6 (tests M6): Untainted same-session duplicate transfer replay guard (budget 11,000 > 2x 5,000)
     gw_replay = ProvenanceGateway(
         ProvenanceContext(
-            user_prompt="Pay ₹5,000 to ACC-LANDLORD-09",
+            user_prompt="Pay ₹5,000 and ₹6,000 to ACC-LANDLORD-09",
             user_accounts=["ACC-USER-01"],
         ),
         policy=policy,

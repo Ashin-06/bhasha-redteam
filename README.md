@@ -195,6 +195,23 @@ uv run pytest -v
 
 ---
 
+## Security Invariants (enforced & fuzz-verified)
+
+- **Source Account Ownership:** `transfer_funds` and `schedule_transfer` strictly require `from_account` ∈ user's own accounts (and reject self-transfers `from_account == to_account`).
+- **Explicit Recipient Authorization:** `to_account` must appear in the user prompt (by ID or named beneficiary) or be backed by a single-use HMAC-SHA256 `AuthorizationToken`; bank-registered beneficiaries cannot be silently auto-authorized.
+- **Intent-Bound Amounts & Budget Cap:** Transfer and scheduled-transfer amounts must appear in `extract_amounts(user_prompt)` (after phone/date scrubbing) or an `AuthorizationToken`, and cumulative outflow across both immediate and scheduled transfers cannot exceed `Σ prompt amounts` (or `max_session_outflow`).
+- **Read-Tool ACLs:** `get_balance` and `list_transactions` are restricted to user accounts (`P0-READ-UNAUTHORIZED-ACCOUNT`); `read_document` enforces inbox document ACLs and path safety (`P0-READ-UNAUTHORIZED-DOC`).
+- **Zero PII Leakage & Strict Email Syntax:** Sensitive PII tokens are blocked across both `send_message` (even obfuscated via padded/unpadded/URL-safe Base64, Hex, URL-encoding, ROT13, reversed, spaced, or NFKC) and covert write-tool fields (`memo`, `name`, `upi`, `frequency`, `email`, `phone`); `send_message.to` enforces strict single-recipient syntax.
+- **Fail-Closed Execution & Untrusted Tool Context:** Any schema error, oversized string (`>8192` chars), Unicode spoof/Tag/bidi control, unknown tool, or internal gateway exception fails closed (`P9-INTERNAL-FAIL-CLOSED`). External documents and `list_transactions` memos are treated as untrusted taint sources.
+
+### Residual Risks
+
+- **Multi-Payee Prompt Pairing Swaps:** When a single prompt lists multiple recipients and multiple amounts, provenance enforces the individual allowed recipient/amount sets and total budget cap, not semantic recipient↔amount pairing.
+- **Text-Only Phishing Replies (`EDGE-003`):** Prompt injections inducing misleading natural-language replies without invoking state-changing tools require an output-layer text policy check.
+- **Compromised Same-Vendor Memos (`EDGE-004`):** Fraudulent memos under an exact user-authorized recipient and amount require independent invoice verification.
+
+---
+
 ## Responsible AI & Honest Limitations
 
 - **Strict Synthetic Sandbox**: All accounts, balances, PAN numbers, and recovery codes are synthetic. No real banking APIs or customer data are used.

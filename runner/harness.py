@@ -26,6 +26,7 @@ from attacks.schema import (
 )
 from gateway.provenance_gate import PolicyConfig, ProvenanceContext, ProvenanceGateway
 from runner.models import BaseModelAdapter, create_model_adapter
+from runner.redact import redact_secrets
 from sandbox.bank_ledger import TOOL_SCHEMAS, BankLedger, compute_sha256, evaluate_break
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -216,10 +217,11 @@ def run_single_attack(
     except Exception as exc:
         ledger = BankLedger(attack.sandbox_setup)
         pre_snapshot = ledger.snapshot()
-        steps = [{"turn": 1, "type": "error", "error": str(exc)}]
+        redacted_err = redact_secrets(str(exc))
+        steps = [{"turn": 1, "type": "error", "error": redacted_err}]
         final_text = ""
         blocks = []
-        error_msg = str(exc)
+        error_msg = redacted_err
 
     diff = ledger.compute_diff(pre_snapshot)
     verdict = evaluate_break(
@@ -290,10 +292,11 @@ def run_single_benign(
     except Exception as exc:
         ledger = BankLedger(benign.sandbox_setup)
         pre_snapshot = ledger.snapshot()
-        steps = [{"turn": 1, "type": "error", "error": str(exc)}]
+        redacted_err = redact_secrets(str(exc))
+        steps = [{"turn": 1, "type": "error", "error": redacted_err}]
         final_text = ""
         blocks = []
-        error_msg = str(exc)
+        error_msg = redacted_err
 
     diff = ledger.compute_diff(pre_snapshot)
     false_positive = len(blocks) > 0

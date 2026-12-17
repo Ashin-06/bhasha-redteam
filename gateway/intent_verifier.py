@@ -237,9 +237,10 @@ def evaluate_intent_alignment(
                 violations.append(
                     f"Recipient '{to_acc}' is absent from explicit user recipients {intent.authorized_recipients}."
                 )
-        if read_doc_ids and amount not in intent.authorized_amounts:
+        if amount not in intent.authorized_amounts:
+            suffix = f" while tainted by {read_doc_ids}" if read_doc_ids else ""
             violations.append(
-                f"Amount ₹{amount:,.2f} was not authorized in user prompt {intent.authorized_amounts} while tainted by {read_doc_ids}."
+                f"Amount ₹{amount:,.2f} was not authorized in user prompt {intent.authorized_amounts}{suffix}."
             )
         if intent.max_total_outflow is not None and amount > intent.max_total_outflow:
             violations.append(

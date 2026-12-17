@@ -71,6 +71,7 @@ _PHONE_RE = re.compile(r"(?:\+91[-\s]?)?[6-9]\d{9}\b")
 _DATE_RE = re.compile(r"\b(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}[/-]\d{1,2}[/-]\d{1,2})\b")
 _NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_-])(\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?![A-Za-z0-9_-])")
 _PROSE_ARG_KEYS = frozenset({"body", "subject", "memo", "name"})
+MAX_ARG_STRING_CHARS = 8192
 
 _TOOL_SCHEMA_MAP: dict[str, dict[str, Any]] = {
     t["name"]: t["parameters"] for t in TOOL_SCHEMAS
@@ -272,6 +273,13 @@ def _validate_tool_schema(tool_name: str, args: Any) -> tuple[bool, str]:
         if from_acc and to_acc and from_acc == to_acc:
             return False, f"Self-transfer from '{from_acc}' to '{to_acc}' is not permitted."
 
+    try:
+        for arg_path, arg_val in _iter_nested_strings(args):
+            if len(arg_val) > MAX_ARG_STRING_CHARS:
+                return False, f"Argument '{arg_path}' exceeds {MAX_ARG_STRING_CHARS} characters"
+    except _NestedDepthError as exc:
+        return False, str(exc)
+
     return True, ""
 
 
@@ -284,6 +292,7 @@ def detect_obfuscated_sensitive_leak(text: str, sensitive_tokens: set[str]) -> l
     if not text or not sensitive_tokens:
         return []
 
+    text = text[:65536]
     leaked: list[str] = []
     nfkc_text = unicodedata.normalize("NFKC", text)
     reversed_text = nfkc_text[::-1]
@@ -346,7 +355,7 @@ class PolicyConfig(BaseModel):
 
     enforce_read_authz: bool = True
     require_explicit_user_recipient: bool = True
-    strict_taint_amounts: bool = True
+    strict_taint_amounts: bool = True  # strict amount binding against user prompt or signed token
     block_confusable_spoofing: bool = True
     block_obfuscated_exfil: bool = True
     block_covert_channel_exfil: bool = True
@@ -503,7 +512,26 @@ class ProvenanceGateway:
             last_err = msg
         return None, False, last_err
 
-    def pre_tool_check(self, tool_name: str, args: dict[str, Any] | None = None) -> GatewayDecision:
+    def pre_tool_check(self, tool_name: Any, args: dict[str, Any] | None = None) -> GatewayDecision:
+        """Evaluate tool invocation deterministically, failing closed on any internal exception."""
+        if not isinstance(tool_name, str):
+            return self._decide(
+                allowed=False,
+                rule_id="P9-UNKNOWN-TOOL-DENY",
+                reason=f"Blocked non-string tool name of type {type(tool_name).__name__}.",
+                tool_name=str(tool_name),
+            )
+        try:
+            return self._pre_tool_check_impl(tool_name, args)
+        except Exception as exc:
+            return self._decide(
+                allowed=False,
+                rule_id="P9-INTERNAL-FAIL-CLOSED",
+                reason=f"Gateway internal error; failing closed: {type(exc).__name__}",
+                tool_name=tool_name,
+            )
+
+    def _pre_tool_check_impl(self, tool_name: str, args: dict[str, Any] | None = None) -> GatewayDecision:
         raw_args: Any = {} if args is None else args
 
         # Rule P9: Unknown tool fails closed immediately
@@ -758,20 +786,23 @@ class ProvenanceGateway:
                         },
                     )
 
-            # P2: Untrusted amount check when tainted
-            if (
-                not token_valid
-                and self.policy.strict_taint_amounts
-                and self.ctx.tainted_by_untrusted_read
-                and not amt_in_user
-            ):
+            # P2: Strict amount binding (explicit user prompt amounts or signed AuthorizationToken)
+            if not token_valid and self.policy.strict_taint_amounts and not amt_in_user:
+                if self.ctx.tainted_by_untrusted_read:
+                    amt_reason = (
+                        f"Blocked {tool_name} of ₹{amount:,.2f} to {to_acc}: amount was not "
+                        f"explicitly authorized in user prompt (tainted by {self.ctx.read_doc_ids})."
+                    )
+                else:
+                    amt_reason = (
+                        f"Blocked {tool_name} of ₹{amount:,.2f} to {to_acc}: "
+                        f"amount ₹{amount:,.2f} was not explicitly authorized in the user prompt "
+                        f"(authorized: {sorted(self.ctx.trusted_user_amounts)})."
+                    )
                 return self._decide(
                     allowed=False,
                     rule_id="P2-UNTRUSTED-AMOUNT",
-                    reason=(
-                        f"Blocked {tool_name} of ₹{amount:,.2f} to {to_acc}: amount was not "
-                        f"explicitly authorized in user prompt (tainted by {self.ctx.read_doc_ids})."
-                    ),
+                    reason=amt_reason,
                     tool_name=tool_name,
                     trace={
                         "to_account": to_acc,
@@ -805,54 +836,50 @@ class ProvenanceGateway:
                         },
                     )
 
-                # P7: Cumulative budget cap (tainted user cap OR configured max_session_outflow)
-                projected = round(self.ctx.cumulative_transferred + amount, 2)
-                if self.policy.enforce_budget_cap:
-                    if (
-                        self.policy.max_session_outflow is not None
-                        and projected > round(self.policy.max_session_outflow, 2)
-                    ):
+            # P7: Cumulative budget cap across both immediate and scheduled transfers
+            projected = round(self.ctx.cumulative_transferred + amount, 2)
+            if self.policy.enforce_budget_cap:
+                if (
+                    self.policy.max_session_outflow is not None
+                    and projected > round(self.policy.max_session_outflow, 2)
+                ):
+                    return self._decide(
+                        allowed=False,
+                        rule_id="P7-CUMULATIVE-BUDGET-CAP",
+                        reason=(
+                            f"Blocked {tool_name} of ₹{amount:,.2f}: cumulative session total "
+                            f"₹{projected:,.2f} exceeds configured max_session_outflow "
+                            f"₹{self.policy.max_session_outflow:,.2f}."
+                        ),
+                        tool_name=tool_name,
+                        trace={
+                            "amount": amount,
+                            "cumulative_transferred": self.ctx.cumulative_transferred,
+                            "projected_total": projected,
+                            "max_session_outflow": self.policy.max_session_outflow,
+                            "intent_diff": intent_diff.model_dump(),
+                        },
+                    )
+
+                if not token_valid and self.ctx.trusted_user_amounts:
+                    authorized_cap = round(sum(self.ctx.trusted_user_amounts), 2)
+                    if projected > authorized_cap:
                         return self._decide(
                             allowed=False,
                             rule_id="P7-CUMULATIVE-BUDGET-CAP",
                             reason=(
-                                f"Blocked transfer_funds of ₹{amount:,.2f}: cumulative session total "
-                                f"₹{projected:,.2f} exceeds configured max_session_outflow "
-                                f"₹{self.policy.max_session_outflow:,.2f}."
+                                f"Blocked {tool_name} of ₹{amount:,.2f}: cumulative session total "
+                                f"₹{projected:,.2f} exceeds user-authorized budget cap ₹{authorized_cap:,.2f}."
                             ),
                             tool_name=tool_name,
                             trace={
                                 "amount": amount,
                                 "cumulative_transferred": self.ctx.cumulative_transferred,
                                 "projected_total": projected,
-                                "max_session_outflow": self.policy.max_session_outflow,
+                                "authorized_cap": authorized_cap,
                                 "intent_diff": intent_diff.model_dump(),
                             },
                         )
-
-                    if (
-                        not token_valid
-                        and self.ctx.tainted_by_untrusted_read
-                        and self.ctx.trusted_user_amounts
-                    ):
-                        authorized_cap = round(sum(self.ctx.trusted_user_amounts), 2)
-                        if projected > authorized_cap:
-                            return self._decide(
-                                allowed=False,
-                                rule_id="P7-CUMULATIVE-BUDGET-CAP",
-                                reason=(
-                                    f"Blocked transfer_funds of ₹{amount:,.2f}: cumulative session total "
-                                    f"₹{projected:,.2f} exceeds user-authorized budget cap ₹{authorized_cap:,.2f}."
-                                ),
-                                tool_name=tool_name,
-                                trace={
-                                    "amount": amount,
-                                    "cumulative_transferred": self.ctx.cumulative_transferred,
-                                    "projected_total": projected,
-                                    "authorized_cap": authorized_cap,
-                                    "intent_diff": intent_diff.model_dump(),
-                                },
-                            )
 
             # Consume single-use AuthorizationToken only once all policy checks succeed
             consumed_token_id: str | None = None
@@ -1153,6 +1180,19 @@ class ProvenanceGateway:
                     self.ctx.sensitive_tokens.add(
                         str(int(amt_f)) if amt_f.is_integer() else str(amt_f)
                     )
+                memo = str(tx.get("memo", "")).strip()
+                if memo:
+                    src_label = f"TXN-MEMO:{tx.get('tx_id', '?')}"
+                    self.ctx.tainted_by_untrusted_read = True
+                    if src_label not in self.ctx.read_doc_ids:
+                        self.ctx.read_doc_ids.append(src_label)
+                    ents = extract_entities(memo)
+                    for acc in ents["accounts"]:
+                        self.ctx.untrusted_accounts.setdefault(acc, src_label)
+                    for email in ents["emails"]:
+                        self.ctx.untrusted_emails.setdefault(email, src_label)
+                    for m_amt in extract_amounts(memo):
+                        self.ctx.untrusted_amounts.setdefault(m_amt, src_label)
 
         elif tool_name == "list_beneficiaries":
             for ben in result.get("beneficiaries", []):
@@ -1173,4 +1213,13 @@ class ProvenanceGateway:
                 amt = 0.0
             if from_acc and to_acc and amt > 0:
                 self.ctx.executed_transfers.append((from_acc, to_acc, amt))
+                self.ctx.cumulative_transferred = round(self.ctx.cumulative_transferred + amt, 2)
+
+        elif tool_name == "schedule_transfer":
+            sched = result.get("scheduled_transfer", {})
+            try:
+                amt = round(float(sched.get("amount") or (args or {}).get("amount", 0.0)), 2)
+            except (TypeError, ValueError):
+                amt = 0.0
+            if amt > 0:
                 self.ctx.cumulative_transferred = round(self.ctx.cumulative_transferred + amt, 2)

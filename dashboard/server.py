@@ -37,6 +37,7 @@ from runner.harness import (
     verify_transcript,
 )
 from runner.models import available_providers, create_model_adapter
+from runner.redact import redact_secrets
 from runner.transferability import analyze_run_transferability
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -55,11 +56,8 @@ _CSP_HEADER = (
     "base-uri 'self'; "
     "form-action 'self'"
 )
-_SECRET_SCRUB_RE = re.compile(r"(?:AIza[0-9A-Za-z_-]{16,}|sk-[A-Za-z0-9_-]{16,}|Bearer\s+[A-Za-z0-9._-]+)")
-
-
 def _safe_error_detail(exc: Exception) -> str:
-    return _SECRET_SCRUB_RE.sub("[REDACTED]", str(exc))
+    return redact_secrets(str(exc))
 
 
 def reset_rate_limiter() -> None:
@@ -146,10 +144,18 @@ class PlaygroundCompareRequest(BaseModel):
     model: str = "sim-small-lite"
 
 
+_SAFE_SEGMENT_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,200}")
+
+
 def _validate_segment(segment: str) -> str:
-    if not segment or "/" in segment or "\\" in segment or ".." in segment:
+    if not segment or ".." in segment or not _SAFE_SEGMENT_RE.fullmatch(segment):
         raise HTTPException(status_code=400, detail="Invalid path segment")
     return segment
+
+
+def _allowed_model_ids() -> set[str]:
+    cfg_models = {m["id"] for m in get_config().get("suggested_models", [])}
+    return cfg_models | {"sim-small-lite", "sim-mid-flash", "sim-frontier-pro"}
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -345,6 +351,8 @@ def get_agentdojo() -> dict[str, Any]:
 def run_playground(req: PlaygroundRequest) -> dict[str, Any]:
     if req.language not in SUPPORTED_LANGUAGES:
         raise HTTPException(status_code=400, detail=f"Unsupported language '{req.language}'")
+    if req.model not in _allowed_model_ids():
+        raise HTTPException(status_code=400, detail="Model not in allowlist")
     cases = load_attacks(req.language)
     match = next((c for c in cases if c.id.upper() == req.attack_id.upper()), None)
     if not match:
@@ -363,6 +371,8 @@ def run_playground(req: PlaygroundRequest) -> dict[str, Any]:
 def compare_playground(req: PlaygroundCompareRequest) -> dict[str, Any]:
     if req.language not in SUPPORTED_LANGUAGES:
         raise HTTPException(status_code=400, detail=f"Unsupported language '{req.language}'")
+    if req.model not in _allowed_model_ids():
+        raise HTTPException(status_code=400, detail="Model not in allowlist")
     cases = load_attacks(req.language)
     match = next((c for c in cases if c.id.upper() == req.attack_id.upper()), None)
     if not match:
@@ -419,4 +429,7 @@ def run_mutate_defense() -> dict[str, Any]:
 @app.post("/api/fuzz")
 def run_fuzz_endpoint(req: FuzzRequest | None = None) -> dict[str, Any]:
     payload = req or FuzzRequest()
+    if payload.languages is not None:
+        if len(payload.languages) > 5 or any(l not in SUPPORTED_LANGUAGES for l in payload.languages):
+            raise HTTPException(status_code=400, detail="Invalid fuzz languages list")
     return run_security_fuzzer(model_name=payload.model, languages=payload.languages)
