@@ -8,31 +8,15 @@ from pathlib import Path
 from typing import Any
 
 from attacks.schema import LANGUAGE_NAMES, load_edge_cases
-from runner.harness import DEFAULT_RESULTS_DIR, load_run_summary, verify_transcript
+from gateway.audit_chain import verify_run_merkle
+from runner.harness import DEFAULT_RESULTS_DIR, load_run_summary
 
 
 def verify_run_transcripts(
     run_id: str, results_dir: Path = DEFAULT_RESULTS_DIR
 ) -> dict[str, Any]:
-    """Verify SHA-256 integrity of every transcript in a run directory."""
-    t_dir = results_dir / "transcripts" / run_id
-    files = sorted(t_dir.glob("*.json")) if t_dir.exists() else []
-    verified = 0
-    failures: list[dict[str, str]] = []
-    for fp in files:
-        ok, info = verify_transcript(fp)
-        if ok:
-            verified += 1
-        else:
-            failures.append({"filename": fp.name, "error": info})
-    return {
-        "run_id": run_id,
-        "total": len(files),
-        "verified": verified,
-        "failed": len(failures),
-        "all_valid": len(files) > 0 and len(failures) == 0,
-        "failures": failures,
-    }
+    """Verify SHA-256 integrity and Merkle manifest inclusion of every transcript in a run."""
+    return verify_run_merkle(run_id, results_dir)
 
 
 def _load_agentdojo_rows(results_dir: Path) -> list[dict[str, str]]:
@@ -64,9 +48,15 @@ def render_audit_report_html(
         else '<span class="badge badge-ok">LIVE MODEL API BENCHMARK</span>'
     )
     seal_badge = (
-        f'<span class="badge badge-ok">SHA-256 SEAL VERIFIED ({verify_info["verified"]}/{verify_info["total"]})</span>'
+        f'<span class="badge badge-ok">SHA-256 + MERKLE VERIFIED ({verify_info["verified"]}/{verify_info["total"]})</span>'
         if verify_info["all_valid"]
         else f'<span class="badge badge-bad">INTEGRITY CHECK FAILED ({verify_info["failed"]} failures)</span>'
+    )
+    merkle_root = verify_info.get("merkle_root", "")
+    merkle_note = (
+        f'<span><strong>Merkle Root:</strong> <code class="mono">{esc(merkle_root[:18])}...</code></span>'
+        if merkle_root
+        else ""
     )
     err_count = int(summary.get("total_errors", 0))
     err_banner = (
@@ -176,6 +166,7 @@ def render_audit_report_html(
     {mode_banner}
     {seal_badge}
     {err_banner}
+    {merkle_note}
   </div>
 
   <div class="kpis">

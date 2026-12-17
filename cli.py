@@ -397,7 +397,9 @@ def replay(
 def verify(
     run_id: Optional[str] = typer.Option(None, "--run-id", help="Run ID to verify (defaults to latest)."),
 ) -> None:
-    """Verify SHA-256 cryptographic integrity of every saved transcript in a run."""
+    """Verify SHA-256 cryptographic integrity and Merkle manifest of every saved transcript in a run."""
+    from gateway.audit_chain import verify_run_merkle
+
     try:
         summary = load_run_summary(run_id)
     except FileNotFoundError as exc:
@@ -411,22 +413,24 @@ def verify(
         console.print(f"[red]No transcript files found in {t_dir}[/red]")
         raise typer.Exit(code=1)
 
-    passed = 0
-    failed = 0
-    for fp in files:
-        ok, info = verify_transcript(fp)
-        if ok:
-            passed += 1
-        else:
-            failed += 1
-            console.print(f"[red]FAILED:[/red] {fp.name} -> {info}")
+    res = verify_run_merkle(target_run, DEFAULT_RESULTS_DIR)
+    for fail in res["failures"]:
+        console.print(f"[red]FAILED:[/red] {fail['filename']} -> {fail['error']}")
 
-    if failed > 0:
-        console.print(f"[bold red]Verification failed:[/bold red] {passed} passed, {failed} failed.")
+    if not res["all_valid"]:
+        console.print(
+            f"[bold red]Verification failed:[/bold red] {res['verified']} passed, {res['failed']} failed."
+        )
         raise typer.Exit(code=1)
 
+    merkle_suffix = (
+        f" | Merkle Root: {res['merkle_root'][:16]}..."
+        if res.get("has_manifest")
+        else ""
+    )
     console.print(
-        f"[bold green]All {passed}/{passed} transcripts verified[/bold green] for run '{target_run}' (SHA-256 intact)."
+        f"[bold green]All {res['verified']}/{res['total']} transcripts verified[/bold green] "
+        f"for run '{target_run}' (SHA-256 intact{merkle_suffix})."
     )
 
 
@@ -464,7 +468,7 @@ def export_report(
     from runner.exporter import render_audit_report_html
 
     try:
-        summary = load_run_summary(run_id)
+        summary = load_run_summary(run_id, DEFAULT_RESULTS_DIR)
     except FileNotFoundError as exc:
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(code=1)
@@ -472,7 +476,7 @@ def export_report(
     target_run = summary["run_id"]
     out_path = output or (DEFAULT_RESULTS_DIR / "runs" / target_run / "audit_report.html")
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    html_content = render_audit_report_html(target_run)
+    html_content = render_audit_report_html(target_run, DEFAULT_RESULTS_DIR)
     out_path.write_text(html_content, encoding="utf-8")
     console.print(f"[bold green]Exported audit report:[/bold green] {out_path}")
 

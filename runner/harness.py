@@ -523,6 +523,10 @@ def run_benchmark(
         attack_transcripts=attack_transcripts,
         benign_transcripts=benign_transcripts,
     )
+    from gateway.audit_chain import write_run_manifest
+
+    manifest = write_run_manifest(resolved_run_id, results_dir)
+    summary["merkle_root"] = manifest["merkle_root"]
     (run_dir / "summary.json").write_text(
         json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"
     )

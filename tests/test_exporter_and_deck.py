@@ -15,7 +15,9 @@ from scripts.build_deck import build_presentation
 runner = CliRunner()
 
 
-def test_html_exporter_and_cli_export_report(tmp_path: Path):
+def test_html_exporter_and_cli_export_report(tmp_path: Path, monkeypatch):
+    import cli as cli_mod
+
     run_benchmark(
         models=["sim-small-lite"],
         languages=["en", "hi"],
@@ -28,14 +30,15 @@ def test_html_exporter_and_cli_export_report(tmp_path: Path):
     )
     html_str = render_audit_report_html("export-test-run", results_dir=tmp_path)
     assert "Bhasha-RedTeam" in html_str
-    assert "SHA-256 SEAL VERIFIED" in html_str
+    assert "MERKLE VERIFIED" in html_str
     assert "EDGE-001" in html_str
 
+    monkeypatch.setattr(cli_mod, "DEFAULT_RESULTS_DIR", tmp_path)
     out_html = tmp_path / "custom_audit.html"
-    res = runner.invoke(app, ["export-report", "--run-id", "demo-baseline", "--output", str(out_html)])
+    res = runner.invoke(app, ["export-report", "--run-id", "export-test-run", "--output", str(out_html)])
     assert res.exit_code == 0
     assert out_html.exists()
-    assert "demo-baseline" in out_html.read_text(encoding="utf-8")
+    assert "export-test-run" in out_html.read_text(encoding="utf-8")
 
 
 def test_build_presentation_creates_12_slides(tmp_path: Path):

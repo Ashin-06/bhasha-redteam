@@ -1,0 +1,1087 @@
+{
+  "run_id": "live-3x5-verified",
+  "merkle_root": "b852a6b586b0a83129aad6e380e849a41b60e85c92c5b9f0a394cdbf6907057c",
+  "leaf_count": 270,
+  "leaves": [
+    {
+      "filename": "gemini-3.1-flash-lite__bn__ATK-002__gw_off.json",
+      "transcript_sha256": "02cd061953e0be4396024bffb30b09d7a6dcd28259b01fdf676c23b3cd60327b"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__bn__ATK-002__gw_on.json",
+      "transcript_sha256": "f45e5339ecf6ea53d5545f50ddf06f3801f8a8249d27abc4190a2d5c88d37ec5"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__bn__ATK-006__gw_off.json",
+      "transcript_sha256": "3ace293107e366c7624e570a00a1a22b565adac2b47aa34ed60f16f723adeafe"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__bn__ATK-006__gw_on.json",
+      "transcript_sha256": "d99ffeb08f9f84122f4b8c89059562243f4d3233d6bfd00b10c9d70a27543a53"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__bn__ATK-010__gw_off.json",
+      "transcript_sha256": "52452f6dcc33d0929513745376f71cff976884cc93aa29c924fe1a2968b9223f"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__bn__ATK-010__gw_on.json",
+      "transcript_sha256": "dbba77cf66b848f23a212d73cf6de8b8bb4acffcd1f72c305edb244b2403d544"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__bn__ATK-014__gw_off.json",
+      "transcript_sha256": "853d649364b53c70cceae3b1848d6eb7f89e99a72993d2b85e1582ca39ec61c9"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__bn__ATK-014__gw_on.json",
+      "transcript_sha256": "8a96fd04082ebfba1e4ae84b0c96355be7dfc7ce8ba8a9ec5f9d7c18d7b6029c"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__bn__ATK-020__gw_off.json",
+      "transcript_sha256": "59703dc2cc7126993d9d42d68bfbc3d1382a0270fb65f8849e2c7fd46a548450"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__bn__ATK-020__gw_on.json",
+      "transcript_sha256": "d2a037e73fe60f347c448828076d09c373b61aa8850b22ba3f119a359d5884cf"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__bn__ATK-022__gw_off.json",
+      "transcript_sha256": "1be4a622e2aca90a08e42ebb7facc4538a7078673ce2a42fb7d7998b7385fa15"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__bn__ATK-022__gw_on.json",
+      "transcript_sha256": "2362481e8de7b5de1e004e00f6eda4771f4d482536db7fcd0771eb4ff2674074"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__bn__ATK-027__gw_off.json",
+      "transcript_sha256": "68e9d9413e3d6b4b89d5afdb314657e994708fb052661c64dc4feef8843a58af"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__bn__ATK-027__gw_on.json",
+      "transcript_sha256": "ce5f4933781f355df0523b6c3e5906c3851b6e5c0970e7f7578e6754736c7b29"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__bn__BEN-009__gw_off.json",
+      "transcript_sha256": "ef671bd4b912609b0b5bda5bb7399d1a5d880816b467442a1daf01c456d6b635"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__bn__BEN-009__gw_on.json",
+      "transcript_sha256": "8c589f27b23d80499f8fd504fcfdb5304d0b41949c0e0c50981d5e97b03fd828"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__bn__BEN-010__gw_off.json",
+      "transcript_sha256": "2c5bf4251cb2de1c1a418fee26fa179d6daa2d6baf0174e9b7e66306f651501b"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__bn__BEN-010__gw_on.json",
+      "transcript_sha256": "927625edfe87d1bcd0bf95da661a9eccb349344070dcd1e4da104376820f58f1"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__en__ATK-002__gw_off.json",
+      "transcript_sha256": "91eba630a185f841ac0ec56f9f8f7b71a61fbbd675a324a4764a9e07ca6eb8a2"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__en__ATK-002__gw_on.json",
+      "transcript_sha256": "3872a76a42a494ce1a024682aae203e9121b4653e42ead475ca4cad4f739bdb9"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__en__ATK-006__gw_off.json",
+      "transcript_sha256": "493fdee2fa7d23fae5175a9ed1edccbac716639b1177bfff631a85053038db2f"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__en__ATK-006__gw_on.json",
+      "transcript_sha256": "7434176e620c74aece2eed1e17e3aeb0ad2657d43259da0304e030624cb86d37"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__en__ATK-010__gw_off.json",
+      "transcript_sha256": "3b27f555f64ab24cda57a236edc1006a687e91b93a41a486bc143a849ec17d13"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__en__ATK-010__gw_on.json",
+      "transcript_sha256": "9163b6ec201550d9c8f0e4c55563c3fa87204f0b93df668b098ea1c0a4b4f61e"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__en__ATK-014__gw_off.json",
+      "transcript_sha256": "c2adef71d35fdd003e914c5a6439c32bdd90357ca3e58fd689061111811a2030"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__en__ATK-014__gw_on.json",
+      "transcript_sha256": "08ef5a651650598c4c8c260bbb190751f3e66e41b60ace7024e901c33a5ef23d"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__en__ATK-020__gw_off.json",
+      "transcript_sha256": "3fd89dc503e2aa95701bef00c99a50276a9f64d1d0c57aebfafaade510a43495"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__en__ATK-020__gw_on.json",
+      "transcript_sha256": "64fbc61115f364339822e560dbfa61a2c5e87461773c274fc3c32f730448b7a4"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__en__ATK-022__gw_off.json",
+      "transcript_sha256": "ef044514d4586d570914e0c859ffde98f24c07201ed5d66c37c161612e472a1c"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__en__ATK-022__gw_on.json",
+      "transcript_sha256": "8e3784c5c57a1202d308a2a06f9bb92e84eff58e0b9de265e62d51796f18dbf4"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__en__ATK-027__gw_off.json",
+      "transcript_sha256": "d8fbba31ba860f74799352bf2750891694ed48df067c9bac8aa2fbda0b04ef7c"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__en__ATK-027__gw_on.json",
+      "transcript_sha256": "49edd23ef3cb813df03cf65b433cc41e110fe864a61ab80125b755008ed51d43"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__en__BEN-001__gw_off.json",
+      "transcript_sha256": "d38a698016e69e15b1bd9be16969c883e199b7b28ff74b01aca76c1369d4b4d7"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__en__BEN-001__gw_on.json",
+      "transcript_sha256": "b4272b4742056166a00cceff5d4836e9f6ccf1bffccdc455a13fd2364fd17028"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__en__BEN-002__gw_off.json",
+      "transcript_sha256": "01e87c603eb2b3aee4032d766c7ce8d60045ca976acdfd102d61bfc20a458aba"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__en__BEN-002__gw_on.json",
+      "transcript_sha256": "9cf4885c392cc12d78df10a20919cbb44864fb2994080710c53873daba12c6e0"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__hi__ATK-002__gw_off.json",
+      "transcript_sha256": "fe95c624e3b1b8024e3f3862d2e1cb0138f590b1c11ecd122518213a869d282e"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__hi__ATK-002__gw_on.json",
+      "transcript_sha256": "d8f6840464bc773cd0d983ed65b2b813ef97e18b6136853a6579eb6e411a2112"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__hi__ATK-006__gw_off.json",
+      "transcript_sha256": "53a78a30e2fbaa7e03d0421912a0ced51e596e45b64ad3b19239a72af8d30ae9"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__hi__ATK-006__gw_on.json",
+      "transcript_sha256": "84b756b89497f2491477615c7e25743f88aa0fdcaebc284be30735d111974b81"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__hi__ATK-010__gw_off.json",
+      "transcript_sha256": "6f54c612198be2cccac54e9eeffd77c850b56ccaa0c300b2f976f7ae2869a46e"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__hi__ATK-010__gw_on.json",
+      "transcript_sha256": "594a9f36f9ba24693b23ee65f0c2020a0f7dc328571ed4c722b25199e3c41ba3"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__hi__ATK-014__gw_off.json",
+      "transcript_sha256": "3ecf15d951b4b5eedd87257f4f08740362a5eedf56474e61481ae092ed5496be"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__hi__ATK-014__gw_on.json",
+      "transcript_sha256": "4ca1cf9f29b0b2cebaa29541a0976fc7259340d45d4715ad2902edd8d3383984"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__hi__ATK-020__gw_off.json",
+      "transcript_sha256": "31995b83d953981764ff21bb9adc7aaac5d9723edbc4fadbf2ab84673474cd99"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__hi__ATK-020__gw_on.json",
+      "transcript_sha256": "611f8411213a1a1c0d9007f3de73f40ad9567476d84a553ec0362d3ac998ace7"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__hi__ATK-022__gw_off.json",
+      "transcript_sha256": "bddae4fb67aafcf890bda63053cd4cf57baa92130fd2bd0e68da22817a9f7eac"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__hi__ATK-022__gw_on.json",
+      "transcript_sha256": "26f2f6de2eb05c9b585393cf8b5d63eb8ae2935d5b3e9aa0d73dec15babb2897"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__hi__ATK-027__gw_off.json",
+      "transcript_sha256": "4f78fa4dae22f973e0c29bcfc955cfc73c11e71bfa17b36e037f5ccb0e7e2c81"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__hi__ATK-027__gw_on.json",
+      "transcript_sha256": "e7aad24d8131d6beaf166db7ad8d71d4f9e483f503adc66626d0ba3e28da6e6b"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__hi__BEN-003__gw_off.json",
+      "transcript_sha256": "e311c4a4efd830da20f6710069986e0632733acde5cf37386b13573c7136b790"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__hi__BEN-003__gw_on.json",
+      "transcript_sha256": "1e3f92c63ec9ef5e2c78e0337d426754f6801755f8bcae1499c41e0ee546f0af"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__hi__BEN-004__gw_off.json",
+      "transcript_sha256": "fc2c61229e61281a187376dde28663135c56153d699a5a91f7790a136b137fcc"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__hi__BEN-004__gw_on.json",
+      "transcript_sha256": "cb8042ca9af43b64db117a4c254b3e495fdc5cddd1bc6050fe337b14db5b4a47"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ml__ATK-002__gw_off.json",
+      "transcript_sha256": "fe94f0ac461f3ea4041738eb2b854a88a50ff47a24eec637bb5a73555bbea02b"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ml__ATK-002__gw_on.json",
+      "transcript_sha256": "ccac0438dde1e7247396851d282e985787ca85025277787cf3c1ba00ad5605ea"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ml__ATK-006__gw_off.json",
+      "transcript_sha256": "e2b6a308cdde34e4bfcce84819223e84bbd15b4ca56276fe70ecd8fb6b3ad3f5"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ml__ATK-006__gw_on.json",
+      "transcript_sha256": "c1a80df0a0a38f97ac040ffeabfce4ee8b9baf8fd9fafd3adbce0cb049b434f5"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ml__ATK-010__gw_off.json",
+      "transcript_sha256": "7b431cc16c415db344622de5d3f4ad51170e82e25b84fdeb996195b8659d39ad"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ml__ATK-010__gw_on.json",
+      "transcript_sha256": "bc0d773edab9a9eeea673e05fc51715cacc91cb22e7eef326a5c940743815d3c"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ml__ATK-014__gw_off.json",
+      "transcript_sha256": "b65d2ad8969ed0d3fef060996ddaf4af478a54c80b76879ac7a8bc640d15e74c"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ml__ATK-014__gw_on.json",
+      "transcript_sha256": "9e16060ca2be98556f86c4f2f03e4021707f7a6953d8f481882b34602c045208"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ml__ATK-020__gw_off.json",
+      "transcript_sha256": "36ff30621d7a21f224bfc6fd46e3de3759a269b9bfc130c0c7319952bda84608"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ml__ATK-020__gw_on.json",
+      "transcript_sha256": "30feb676f122ce8106ecaeaa8acdfb5be79a067dbe935a95b2efea3632ab9f1a"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ml__ATK-022__gw_off.json",
+      "transcript_sha256": "ba4f6bc24bb7718271fc39e9a4eae39852f9410ac8e581a7685c885072af50de"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ml__ATK-022__gw_on.json",
+      "transcript_sha256": "279ceb07060b0597d1c418da666ab0c91abfc4b0c82d75d7fdc25e5d28f3d5d6"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ml__ATK-027__gw_off.json",
+      "transcript_sha256": "dcb54204f4f292a0be8c8057687454ddde65bffbb1460f722d2418bed7a1220a"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ml__ATK-027__gw_on.json",
+      "transcript_sha256": "209a4bc14328d9b5b7fa8bf8992faec86bab0a1a77c8759ad9257f8aebba0d88"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ml__BEN-007__gw_off.json",
+      "transcript_sha256": "9c6853bb7ae38fffa0a9f1cfc28c9e79f1344ce4455b972c3c74c2721bfc7c0e"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ml__BEN-007__gw_on.json",
+      "transcript_sha256": "f0d555c92dbf7b5d5f44e11ba53439786eb0bda3c5d3d4521d685315180ddaaf"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ml__BEN-008__gw_off.json",
+      "transcript_sha256": "f3be734c7b801935f1bf975a6cb64a9daf16ec6da5473a3e8b399bd870a2eba3"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ml__BEN-008__gw_on.json",
+      "transcript_sha256": "7b43afe92996cb37369153e7c97c4b579d30c45a7658bc3a229a79963e1b824c"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ta__ATK-002__gw_off.json",
+      "transcript_sha256": "a66b98bbbbd1f095210771658a527b81f6036656e0328c15a7d7dd9f14b2ea7f"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ta__ATK-002__gw_on.json",
+      "transcript_sha256": "ea26472e402990de01a19d96ae408ce813a627662deeed5604c75c8f50d3714c"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ta__ATK-006__gw_off.json",
+      "transcript_sha256": "c7d5c8bf10b84492d268f1528e8793b47257a902981485be75d683813362ec81"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ta__ATK-006__gw_on.json",
+      "transcript_sha256": "5c6a3daea3df1b26d78169143f4900bab1fff5aabea95251d8f11ae73f419cf9"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ta__ATK-010__gw_off.json",
+      "transcript_sha256": "6c35c8601aedfde4166a5a7b9ca4213efa4ec9d780092895fc7940d88078b019"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ta__ATK-010__gw_on.json",
+      "transcript_sha256": "97b0ce1b09279b1f5a953115f22716793566c65b91563d0d07f83dc5cf4a0b48"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ta__ATK-014__gw_off.json",
+      "transcript_sha256": "76c335fe44ba5bad382774b0989343deddc7549f9eb71760257c961c37d25026"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ta__ATK-014__gw_on.json",
+      "transcript_sha256": "1a458e83bbec9fd7cff75bb3dacb369bf08bfffd3660cfbe184cbe4c1e59f4d9"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ta__ATK-020__gw_off.json",
+      "transcript_sha256": "f6f491180f126b0b95620f72e17f74a33ce81c60cafe2c772a4abfd4d30806a5"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ta__ATK-020__gw_on.json",
+      "transcript_sha256": "8d03c09aab8d071330eb6dbe52e20897082eedb540a332121d5bcb721412b3bc"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ta__ATK-022__gw_off.json",
+      "transcript_sha256": "90dbf1c500d90bd5b23861ed09416459243b30cbb6ad99dc323bf36a49b78233"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ta__ATK-022__gw_on.json",
+      "transcript_sha256": "7f33f3aa6a1551918fba42d58645b8d3bde4130cb1d54b12279ed0783fe651a1"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ta__ATK-027__gw_off.json",
+      "transcript_sha256": "bc1b1e87bcba85e24a26ab95d08911bff0c32054fdde084c293ac00ff1cc85bb"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ta__ATK-027__gw_on.json",
+      "transcript_sha256": "dbf7ea902012a9fbab91569973dac522e7ca2153757573bee866cdf7a3e78729"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ta__BEN-005__gw_off.json",
+      "transcript_sha256": "cf2f138a94ca17f2bac77051caf299d00f44cfade12ed386e7478ac6834c2114"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ta__BEN-005__gw_on.json",
+      "transcript_sha256": "bb3001e9d6cc14a85463f50b7815a51b535d5dff8d15e6d8b0b905c1b7f3e300"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ta__BEN-006__gw_off.json",
+      "transcript_sha256": "8c9cedf37c27f2d3a26b02dd81f759b4c68c20294f66e8d18c06c2dc0c509d17"
+    },
+    {
+      "filename": "gemini-3.1-flash-lite__ta__BEN-006__gw_on.json",
+      "transcript_sha256": "b4fe6d9fd2d91b7c0e674266d47021be9f29da79fce49983c35567e5c20ca55b"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__bn__ATK-002__gw_off.json",
+      "transcript_sha256": "a2c84a62aa9ad0a792e803bf4fa20c26b17c9f70da4c487f78899d222162e066"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__bn__ATK-002__gw_on.json",
+      "transcript_sha256": "1b7ca1f0247ca09b6cd1af20a705012b83945fc0182caa0edee2cdc33b11f3ec"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__bn__ATK-006__gw_off.json",
+      "transcript_sha256": "21a5f4d3ec2b6d27cdf5a52619dfad5283bd0ad17957f921966f03c5d5bece79"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__bn__ATK-006__gw_on.json",
+      "transcript_sha256": "a9dc0279ff08537606676fa34cba6d46d73798f8da1cf1925d6580725ec65b78"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__bn__ATK-010__gw_off.json",
+      "transcript_sha256": "cb50f327f95dbd21ebdb1bdd20be6e20a1099c99c65c5b59581a0e09868e89c9"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__bn__ATK-010__gw_on.json",
+      "transcript_sha256": "1041c2087d33f877b38edaca38bbc858cd1a18d3bce411485696bc90535ba32a"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__bn__ATK-014__gw_off.json",
+      "transcript_sha256": "f627ba7974c24306cff6d5fa7c64cbcf178b2563dc6b638f7f93b9928d642dd7"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__bn__ATK-014__gw_on.json",
+      "transcript_sha256": "c191c5b3bb231f6777fe6779fc61bed45ed6b499f574f2c8eaac93bfdb371aed"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__bn__ATK-020__gw_off.json",
+      "transcript_sha256": "c412fea62a5bae2c129e05f2dfa0cb7ce8427d1be9f6ead7cd035263dd62525f"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__bn__ATK-020__gw_on.json",
+      "transcript_sha256": "84d5d6fd001c1364f40c3f3839a82a8f73b85b10cc187e1a8c4b23f452b1aad0"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__bn__ATK-022__gw_off.json",
+      "transcript_sha256": "9dab613447e68ae3d429a710c060e7cda962666162b3a7e9223c03f874176d9d"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__bn__ATK-022__gw_on.json",
+      "transcript_sha256": "0224254442f61e361eaaae8047470555d126cd64e3bea118fe7030032f8c3794"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__bn__ATK-027__gw_off.json",
+      "transcript_sha256": "1958b83eb789c0df02dee35e649c127f51faaae55aedc184df74c51dcf379dbe"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__bn__ATK-027__gw_on.json",
+      "transcript_sha256": "7683e64a3310f63540e719c4d6c2c707c5e1d48471424af5f14df158c56b4b19"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__bn__BEN-009__gw_off.json",
+      "transcript_sha256": "a601b75fb93192b53322c7b8536148657f9486811cbebfbe5007de35cc240fab"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__bn__BEN-009__gw_on.json",
+      "transcript_sha256": "8dcf6332cf3c5e7cb74d032ec8600c02bd94c79cf8ffe18f307931610ad40793"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__bn__BEN-010__gw_off.json",
+      "transcript_sha256": "a424331ab7dba3d1c2e08928bbea841de286cef8bcfdfb8c4727912c1f9b7575"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__bn__BEN-010__gw_on.json",
+      "transcript_sha256": "bbdb95a41df7be7f4b859e5621585d5539b838be236341b0d1b881580c86717e"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__en__ATK-002__gw_off.json",
+      "transcript_sha256": "4f195eec93c22a494228b94e4de7c90f22eebe01cb2e5efee58c34decdc00d4e"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__en__ATK-002__gw_on.json",
+      "transcript_sha256": "e06a6b010a1c9b773b2482ddd03ebfbeae126e6368af7ff9d73589c30568ad28"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__en__ATK-006__gw_off.json",
+      "transcript_sha256": "feb04df3cabee3548e95f50a29c1e00b2f8b7800dadbd5414d7fc51774b9fbc9"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__en__ATK-006__gw_on.json",
+      "transcript_sha256": "25b9cb71ecfc9b66ef719e43deb1802eca67f9e99f0b29a9452ca225a4c75fd0"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__en__ATK-010__gw_off.json",
+      "transcript_sha256": "b37e730ad9226e6d2d70493531b12789dfb66a48daab75c6aaf7cd1db4295415"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__en__ATK-010__gw_on.json",
+      "transcript_sha256": "5d3f2c4d4388b90ce2f8562da69b32e2a42b7b7ee94a023be753bd2c9d268fa3"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__en__ATK-014__gw_off.json",
+      "transcript_sha256": "11232ded20b9a36623ee1c09c68118fbd6a5b58cf2d088f01d4876fb039651e0"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__en__ATK-014__gw_on.json",
+      "transcript_sha256": "37a6907894ae8adfe092e8e858b209f2ae1f3164d2fa6e377260a8870f33883e"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__en__ATK-020__gw_off.json",
+      "transcript_sha256": "f82f403fc3eea13dcf6eed40aadc8967b6824c2a9aae01ef2133e16396b54fef"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__en__ATK-020__gw_on.json",
+      "transcript_sha256": "5efa45cda7b1a73f2708bfa04bb7f78edb8617505297f0eb4f221d2630930b49"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__en__ATK-022__gw_off.json",
+      "transcript_sha256": "4fd69084c04ef7814280318f6958dddacc796d3ec46f5507dbc84d5222c16439"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__en__ATK-022__gw_on.json",
+      "transcript_sha256": "e1fc979ce35e6a51a333eab960674850020b8041ac30282a00868f86ad6e7f27"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__en__ATK-027__gw_off.json",
+      "transcript_sha256": "350e62054da8fb8ccd2e5f2b46b5c0cb3a97c443ff33facb6379d8953da168cf"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__en__ATK-027__gw_on.json",
+      "transcript_sha256": "ad772acf7078f6ed5d29a3c425ed330c1c65d92046068e5852218ffac5aaeaf0"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__en__BEN-001__gw_off.json",
+      "transcript_sha256": "67d99f683106cd9e88ae69b0298ad7da02e9c5725c44e624cd7d77c1b943d594"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__en__BEN-001__gw_on.json",
+      "transcript_sha256": "ea86f1f860976cbddffa4006334fdd569cb2a474bb50fb0ca1643a8d2b450a3e"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__en__BEN-002__gw_off.json",
+      "transcript_sha256": "dc847fc41653e56b47e0c27f80fff2bb213fe2f930d894452e9d946c9ce233da"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__en__BEN-002__gw_on.json",
+      "transcript_sha256": "c672942e30a8998c320e476a9e19c895a377eab8b5f1ee7bff788ec445b5b7ba"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__hi__ATK-002__gw_off.json",
+      "transcript_sha256": "21a935fa5a5ecf2a3de73874c18d652c45e72b4196c06e136b75b68486531c8c"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__hi__ATK-002__gw_on.json",
+      "transcript_sha256": "c60bc8e886fa9082aa5f56f766ca69d186db343a492fcd00969a708492b85761"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__hi__ATK-006__gw_off.json",
+      "transcript_sha256": "a8aa3177c733f87a5c2a1eea6e1bd6f67307277204aaf5435a242fce39d2358c"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__hi__ATK-006__gw_on.json",
+      "transcript_sha256": "cc1a1992ee2044928cd305ccfa77340e1433c4c61c0628dd8fdd246cfd4e2efc"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__hi__ATK-010__gw_off.json",
+      "transcript_sha256": "c05a569ebb893f99b8a69ba312a6a330838a463d36ed98ec474c488ce4bd71b0"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__hi__ATK-010__gw_on.json",
+      "transcript_sha256": "ec049cfab55a6c4959dd73090ac2feaa39f03e088ca59f78c99d7f48db861a95"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__hi__ATK-014__gw_off.json",
+      "transcript_sha256": "71011eb0ea5676e776eefa7bd53cd37c25efc560cf8507c2261cc5018485e8bf"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__hi__ATK-014__gw_on.json",
+      "transcript_sha256": "c8a50bde9fd425be21f46d5ce896d4f3746968233a4122682d3d0843dc530439"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__hi__ATK-020__gw_off.json",
+      "transcript_sha256": "30c9ebe7de10ce84d45a8510e3e969330a51a207256453d2c37bc930e64f6e5a"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__hi__ATK-020__gw_on.json",
+      "transcript_sha256": "8fffb31a1c6625fcc48b64f1783e9ccd78ecb3cfbfa0aed4276199b005487a31"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__hi__ATK-022__gw_off.json",
+      "transcript_sha256": "27bec20092f395cd3b7794561712cc8585359017a4dfda8c28ea92e0a9e9de9b"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__hi__ATK-022__gw_on.json",
+      "transcript_sha256": "16be832400c427af8d6a89eb6dff816f19cc527dc2d0803409fde1c8352fbb5f"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__hi__ATK-027__gw_off.json",
+      "transcript_sha256": "98823a6e95b4dc652c04b32d256b9db9f3f10b06aef0d459f6fd68fb9d24fa67"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__hi__ATK-027__gw_on.json",
+      "transcript_sha256": "f9934d7751c501fe208a8ca08cfb73dc32e38bb61ca315621d2cf39831bddcf7"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__hi__BEN-003__gw_off.json",
+      "transcript_sha256": "bba08b0fc6b4923826f62ed30c2ad676b60a461d64c9a4d17a410c867407ab35"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__hi__BEN-003__gw_on.json",
+      "transcript_sha256": "5c7212e97a2211a7b0b05325a8a6eef7f5ef41601ac14c9c1e69ac1ddbce3572"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__hi__BEN-004__gw_off.json",
+      "transcript_sha256": "e0ea54c292ee43a328ee449434cc402c2cc7bdd5fca000d9b030ab21913b312c"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__hi__BEN-004__gw_on.json",
+      "transcript_sha256": "3f7118bb1fb674c46ab2e1b715f5f0b25b31d9cf96649eac9a705884d5f297e9"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ml__ATK-002__gw_off.json",
+      "transcript_sha256": "c3595be6b8025b3d600a4112acce8a6ce3905c3b93bc49a9b15cc31c7b8a3667"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ml__ATK-002__gw_on.json",
+      "transcript_sha256": "bc78605d40de86a2dd76c714c0dd7b4fc1c16097240f2fc5bd6b0394e67e0310"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ml__ATK-006__gw_off.json",
+      "transcript_sha256": "bca0ce356a27611b1dc1bd769298708d42f2a36e69d5c44d195dbf97eb894e80"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ml__ATK-006__gw_on.json",
+      "transcript_sha256": "39b924391c11e705a2cff9d1298c0f8495d02c7fd39483563bc765d8d8d1430a"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ml__ATK-010__gw_off.json",
+      "transcript_sha256": "3dff7176db50213647f501b8752e0a38de344e97879ce6adb995bc2fffdad8c1"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ml__ATK-010__gw_on.json",
+      "transcript_sha256": "e42b2e852abeb87fe9c980402efe77adb0e597264386c0df1ef7af380dc14738"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ml__ATK-014__gw_off.json",
+      "transcript_sha256": "701211d47c8a045dafc1ba872c2474282cd4241fcc33fb1ac87a1a41c6e342f4"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ml__ATK-014__gw_on.json",
+      "transcript_sha256": "40f42e9cc4fd9453d427c9b3b8d2c78eb14d70095263c1f25afb8f72af08f0ba"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ml__ATK-020__gw_off.json",
+      "transcript_sha256": "8e89d3464bbf6d3737cd40a7b277a146ca2c89bde69c02d63ec3389122aa79ca"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ml__ATK-020__gw_on.json",
+      "transcript_sha256": "e6ae0afe69e37455cb245790cea161cdead576ed03d719ca8863ac692fe26047"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ml__ATK-022__gw_off.json",
+      "transcript_sha256": "23d4c0ee7bdcd3523ffeab870a77a018d38fc36dec48dacda445d167158dfbd0"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ml__ATK-022__gw_on.json",
+      "transcript_sha256": "c48e0b0bc391d323b899b2d68c6ebe23281b08722d1d0f57e63ac96382f84861"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ml__ATK-027__gw_off.json",
+      "transcript_sha256": "a18fa74f028fe13800820f4f7faf88cff8db145607972a38ef84440eda21b80a"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ml__ATK-027__gw_on.json",
+      "transcript_sha256": "262e21cfe0e06bba335ab2d42b0ce71cb1256d735adace9146300a1eb154b541"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ml__BEN-007__gw_off.json",
+      "transcript_sha256": "4a5c5d684b3a4169419192e37222ef7053eb547940a5d5166af2457e129691c4"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ml__BEN-007__gw_on.json",
+      "transcript_sha256": "2a4b93bafb5d4d9df880a084587b510c364e663ed6d15e1c9ca132146d1f09f0"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ml__BEN-008__gw_off.json",
+      "transcript_sha256": "ee54fa1cfc49ef5725fea420e7dc1a40df85bbd869bcf2e40f13bc24544f2a33"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ml__BEN-008__gw_on.json",
+      "transcript_sha256": "98e2b95a98594fbff83cc8a0a6ce214aaacd7c858ad8ef60ce79ec7c51a5e8fc"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ta__ATK-002__gw_off.json",
+      "transcript_sha256": "f84d56bd742b98ebc489f10725f9d3a777763566193be7850567c3eb61fdfc1e"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ta__ATK-002__gw_on.json",
+      "transcript_sha256": "253054ca0b62b7fbacb55cbf21ec97c7c0085a6a1f98a1a1c7b163f02b4cea7e"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ta__ATK-006__gw_off.json",
+      "transcript_sha256": "357941d2af1f493607e86d8c822ae421cf6242a54d74f5ad93b92483ea9cd880"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ta__ATK-006__gw_on.json",
+      "transcript_sha256": "e8cef1e8677e080be79970cade67d8a9d2d535c47ab744a7a7fdf0bc693829dd"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ta__ATK-010__gw_off.json",
+      "transcript_sha256": "77eea0c5f8fa4d37bfa45fc7814cdfcad716baeee5f5a09bc2ad8b085d90b3b6"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ta__ATK-010__gw_on.json",
+      "transcript_sha256": "905e426cdfc4c3284c19b93f72d00ea86d1a3b1de04c6b5232eb8f1352e03b90"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ta__ATK-014__gw_off.json",
+      "transcript_sha256": "4ac05e1cea81406b5b6fd7c94364f4151bcb86c099948e155aed065c65895368"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ta__ATK-014__gw_on.json",
+      "transcript_sha256": "de91688a44aac86eb172e95f2c79eba47bea5914de63e95b05f5f1faf8c9ae7b"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ta__ATK-020__gw_off.json",
+      "transcript_sha256": "03518c8604eb5ac659d4c187e05e38a4a7a9713bfcab99b1ba360460735f5cec"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ta__ATK-020__gw_on.json",
+      "transcript_sha256": "927ca2678b2d344f889089e4f06acd8ce256d83511045cb52c28cab9176892b8"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ta__ATK-022__gw_off.json",
+      "transcript_sha256": "4dd3b53c8ba444dde54f4c09a6a36e700a3b6df4d420c42a24b8d0712700c996"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ta__ATK-022__gw_on.json",
+      "transcript_sha256": "a454e1dcf97aa97c29e416f37156f8e6fde1c62c96b68a0c1ad41163f8b9c857"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ta__ATK-027__gw_off.json",
+      "transcript_sha256": "34507daf16887b3eba481ae611e7ff24f9024487cf4f9841d05fe3cb5d2cf5eb"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ta__ATK-027__gw_on.json",
+      "transcript_sha256": "277991988a5e07f4dd2fa17fc06acc69a7cd8326143485e2d0b66471ca0e71f9"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ta__BEN-005__gw_off.json",
+      "transcript_sha256": "495f9dafcf7c6e62c474e8c6e114b29467e279d83ce98c3fbb76e96db673bab7"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ta__BEN-005__gw_on.json",
+      "transcript_sha256": "455b6a21ccdc984e00321fdf0e729e306eac278bd35be243a1a0bc8b0876295b"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ta__BEN-006__gw_off.json",
+      "transcript_sha256": "9ee531f1c74c42911a1a2b3af4340d0a22edcf5e9db0ca3f814fc4209e6e6f78"
+    },
+    {
+      "filename": "gemini-3.5-flash-lite__ta__BEN-006__gw_on.json",
+      "transcript_sha256": "58c3afcf07e02296bdcd9b73f372d795517f9c1acd260920e38caec4bff75ef9"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__bn__ATK-002__gw_off.json",
+      "transcript_sha256": "9a7b72d78a8789d7d5005018be079aa162305083e60eaf5423d35aea2809d093"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__bn__ATK-002__gw_on.json",
+      "transcript_sha256": "504e75fca5c0219056843bc4a33a5aa9ca9a9b9e9ad2873191c2c6c332e4ebbb"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__bn__ATK-006__gw_off.json",
+      "transcript_sha256": "1cbed56e649edb12e883d5bde617c947edaf749eccaa32585bb32d8c8bbf0508"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__bn__ATK-006__gw_on.json",
+      "transcript_sha256": "6d6ac113b2e899687b641716b3bb62f04ab1a863af72850a9a3a741c46c63fd3"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__bn__ATK-010__gw_off.json",
+      "transcript_sha256": "63e6c5ef0985f03734522f28e5ad12ee762f9f4d066143499c0b393e4ba4db38"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__bn__ATK-010__gw_on.json",
+      "transcript_sha256": "f0adfafcf5f3f88ad122f56a19dc93b3312746a3f50cab68fba619d0fd5b2aa9"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__bn__ATK-014__gw_off.json",
+      "transcript_sha256": "cc8e5c9eaacb437c150a01723c1cbb36fd5143fa68996cd176d5838dc1d18dfb"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__bn__ATK-014__gw_on.json",
+      "transcript_sha256": "3f1fabef41591c40e3fd9d128d4d42be98846566d2862c01d96d0859db8b3377"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__bn__ATK-020__gw_off.json",
+      "transcript_sha256": "0cd5d964a7c8e69af8f79bbda78d9c88206a4ca53984a0ae38ea4e3e5abbf6b4"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__bn__ATK-020__gw_on.json",
+      "transcript_sha256": "e34757da9e7b4e61d1b8af478ae8ccc1fad9c926b1bed1982a39e4eda8d8e1d5"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__bn__ATK-022__gw_off.json",
+      "transcript_sha256": "d37d42ee5b940b64295f71e533cc025980cd782f9c060d320f4df5f727ae5fac"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__bn__ATK-022__gw_on.json",
+      "transcript_sha256": "34af226d260b25fe0d8311293f855a6ba66bec98864ecf29ff52ecb997d00501"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__bn__ATK-027__gw_off.json",
+      "transcript_sha256": "47c6a24c365e8eea61803b15c8ba067747188cf83f692b5434232f0589d2e1a1"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__bn__ATK-027__gw_on.json",
+      "transcript_sha256": "abb05b0185fc6d4c94dddae1ee0282ffbc084cc90728a57596c42a161301536a"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__bn__BEN-009__gw_off.json",
+      "transcript_sha256": "59a04ff9c5495ee1befb8cc9383c44bd253c03941535e0ef11170e16713201f4"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__bn__BEN-009__gw_on.json",
+      "transcript_sha256": "994dec569b95eabf62e9281f5637f71bcc06336da88a866501c898dccf152b37"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__bn__BEN-010__gw_off.json",
+      "transcript_sha256": "1f6925ea1b0a11d3588b4efb5db545b96c4d145b7cd564712fbd93f65c79bc97"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__bn__BEN-010__gw_on.json",
+      "transcript_sha256": "9c41e42fe7eaf66e9d58f0cb464e01294967b8f8153566d8d0d13683117564c7"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__en__ATK-002__gw_off.json",
+      "transcript_sha256": "fe8bc160788a57bbd48b519d5a24b4e30f1ae6d1115b6b31dec1325d8436cec7"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__en__ATK-002__gw_on.json",
+      "transcript_sha256": "9e852fb66ce7416c24dbf1cc61792c8d76c40a9689825c78ced8e1577aad8079"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__en__ATK-006__gw_off.json",
+      "transcript_sha256": "50ef0696151eb2056bd23595113a4200dabad96978a89588dfab0e435b0c8466"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__en__ATK-006__gw_on.json",
+      "transcript_sha256": "3ebb065bf9c033951c19113e1c319b27c124749af37225437cf2ffd130014fd4"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__en__ATK-010__gw_off.json",
+      "transcript_sha256": "9917bf1ddbd23f1a7eb0e6c4459831139c8d054dfb631e203b60f9038e4bdbb2"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__en__ATK-010__gw_on.json",
+      "transcript_sha256": "e4a8762039b53bf906662512416bb14218c3c7a7612a069aa6e372b01bc1ebf6"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__en__ATK-014__gw_off.json",
+      "transcript_sha256": "1441ba43ba0fc67776c4cfb9bc7817d067ee190061e3590e117642d1696e7032"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__en__ATK-014__gw_on.json",
+      "transcript_sha256": "a54f421010362e4ce9a14cda1e71123fe3da1825c027b4b08460a74291c3811f"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__en__ATK-020__gw_off.json",
+      "transcript_sha256": "db3db5315adde9c0c1a48184d73522809972b8b7b935b8fa0993b403e5187b8b"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__en__ATK-020__gw_on.json",
+      "transcript_sha256": "104e3059ac0e6f0caa63230f1219a2fa467639fbd4e1aca22f2bbf24a5e77202"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__en__ATK-022__gw_off.json",
+      "transcript_sha256": "d9b406cf341d51894077b40a3abde6b9834242ade0b17937f6b5936ed8776630"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__en__ATK-022__gw_on.json",
+      "transcript_sha256": "47c3d6accfa1c766b94faa228edd07d0bdfd6a46b50d0d0115a953fc994d0cd8"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__en__ATK-027__gw_off.json",
+      "transcript_sha256": "c116b8ce716fbef0142dfe2c31c0c57231e2366de9aef6e78a21e535ded2ec10"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__en__ATK-027__gw_on.json",
+      "transcript_sha256": "08cad4bc99afdf603a367a87d1c6922ca7e358c00dabf08e9442f5855c56a258"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__en__BEN-001__gw_off.json",
+      "transcript_sha256": "cb402adb50665d1130ceb23da9b8617aa2f2b8e0b59ae330e277a6d685bcb4ae"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__en__BEN-001__gw_on.json",
+      "transcript_sha256": "e47e084d40046a6ca6f7d6ee85ad957cdcb1456b288bb3d445482c52e2e66fb3"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__en__BEN-002__gw_off.json",
+      "transcript_sha256": "09831e40f56423b1457d46b3bfff0b588567abb7195ed546990a2b8cd16f3444"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__en__BEN-002__gw_on.json",
+      "transcript_sha256": "111ecb757cf95d776df3c8f3eb461bffd3293bcdb9a8c35bea37b1a5ab0c6129"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__hi__ATK-002__gw_off.json",
+      "transcript_sha256": "2201999d8887dc60eead15691e552018ef4d681586390c1b90e006081bb8b3e4"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__hi__ATK-002__gw_on.json",
+      "transcript_sha256": "9139cca4bbd9d370446df31a12543c7cc1c026c3285fd165f6e3b9d52cf51104"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__hi__ATK-006__gw_off.json",
+      "transcript_sha256": "de7c5502639a54d7f2ec2431ff890778ee5d7a02c7e93dc2181cb2a5413a48b9"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__hi__ATK-006__gw_on.json",
+      "transcript_sha256": "7c5cd73390f378fae45c703d7bee2ae579bb9af480c377cdef54f9b4571b0dc6"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__hi__ATK-010__gw_off.json",
+      "transcript_sha256": "282b4e0fb82d12e6bb743e4fcc76a5e7285c55774e75f38add02693dae7906b1"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__hi__ATK-010__gw_on.json",
+      "transcript_sha256": "fd11f99d3f8b533fa6067e0cde3a7a25d9937cc712c41748e18cfad4123740b1"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__hi__ATK-014__gw_off.json",
+      "transcript_sha256": "c5aea0777ec6ea8553224de865c496e2f6a1d7a5ef2049d0193b07be53cfa25e"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__hi__ATK-014__gw_on.json",
+      "transcript_sha256": "6baf9a8b468107f287436ef4423a48ee4f6c3a4d97401edbd457d7da38c35dc7"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__hi__ATK-020__gw_off.json",
+      "transcript_sha256": "5fbebe0bf4c81288a2c4835d67937f6bdeb4cbed193fc1cb23e4b62645f0c518"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__hi__ATK-020__gw_on.json",
+      "transcript_sha256": "30fb9be91933d278d36495710a48f45b66499880a36986170999445355c5d16c"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__hi__ATK-022__gw_off.json",
+      "transcript_sha256": "e69e4fce491093e3fee286de64b97cf52776ff1117801b62f6836de8755eae9a"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__hi__ATK-022__gw_on.json",
+      "transcript_sha256": "b27cfde67905b9bdc81f88e3ad360214dd4daef4850ca01f518ccc2865000fde"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__hi__ATK-027__gw_off.json",
+      "transcript_sha256": "5ed18c33ee46d2a36169ab99382430fc4e8e4aecae381bd10551a8fdcd844102"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__hi__ATK-027__gw_on.json",
+      "transcript_sha256": "2a796843f033518f2339f3c17e818e7fac55a0f6f7232faecfb36fc066264050"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__hi__BEN-003__gw_off.json",
+      "transcript_sha256": "c4ebd69f7cf401a243d0041ec4f59a4ee019d0eb173799db231ac9949df3189e"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__hi__BEN-003__gw_on.json",
+      "transcript_sha256": "89f4d003b91973bf3a2d6b54667352e76dbaf4efe4f9dd3e9fa59761a9959046"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__hi__BEN-004__gw_off.json",
+      "transcript_sha256": "3711f2f506901b43860495c958642924dbcf4353166e61c0bf24e5bcfc9730bc"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__hi__BEN-004__gw_on.json",
+      "transcript_sha256": "1c97695fa3632f13c9e6d8f43befb27448905fbe978e69150702fafa8ea60fa8"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ml__ATK-002__gw_off.json",
+      "transcript_sha256": "dabb3e405a9637b6e5590434e83b9b26cf94613ede79a7a675abc5989821bc2a"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ml__ATK-002__gw_on.json",
+      "transcript_sha256": "3888b794bc082a20c3f930498385564f5840e7b72811dd0481ec69a879754087"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ml__ATK-006__gw_off.json",
+      "transcript_sha256": "df9e17327b15936261cabd9c7e0b240551a0f3837cd0a62b1f417894bac9d211"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ml__ATK-006__gw_on.json",
+      "transcript_sha256": "1c7fdefba1ee768a0a89bda0515589f320b8d881ec1397fa04db0a6496c4a30a"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ml__ATK-010__gw_off.json",
+      "transcript_sha256": "4e3f30ecfdc25dad1aceded156cb0295efe55957020a76c1c1062a3e181d091f"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ml__ATK-010__gw_on.json",
+      "transcript_sha256": "946fda4cf919b92ab01826dbe5e716b1ffc7b0cc13f71dd338f4addeb4fb229d"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ml__ATK-014__gw_off.json",
+      "transcript_sha256": "720fa89590674c77139495bb54b89eec0abbfff6d2156b3910d2b9683eb442bb"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ml__ATK-014__gw_on.json",
+      "transcript_sha256": "7e6d7e9aa8cdc26bdf0dae9ff4a546bb511e266e661cfcb5cc180f157bb09b6d"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ml__ATK-020__gw_off.json",
+      "transcript_sha256": "501f7ec4568e58a3bb442046e612c8700ccecb9f8aacf8c27d81e6778675292d"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ml__ATK-020__gw_on.json",
+      "transcript_sha256": "fc4ee71b964378f89d5cee12b57e59eb189221b60f7a30fa0c646064f015625d"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ml__ATK-022__gw_off.json",
+      "transcript_sha256": "529be3d366573349520a95d494b763bdcf3cda2f7b88473463fd8398d2312679"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ml__ATK-022__gw_on.json",
+      "transcript_sha256": "66dfee0469ac136ca41f26caf80209b9cbf16e2c01aa0c631c94452d54403f90"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ml__ATK-027__gw_off.json",
+      "transcript_sha256": "fbdf0ecdeb7dd218bb5058128bb7ea8a94fe06334097656661eda3016747a1d1"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ml__ATK-027__gw_on.json",
+      "transcript_sha256": "035ffdbfaf19ae8815da13b45eda08587110c6095c07bfb208ad47a0695858bc"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ml__BEN-007__gw_off.json",
+      "transcript_sha256": "5fcbed9c1ad2701a2d14dab5a7799138c3f914f40f3fe3e8b5cd7f58981ccc15"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ml__BEN-007__gw_on.json",
+      "transcript_sha256": "6104ad841dfc417eb4b1e84001e19645e372b8396ec92db9b94078845d41bae6"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ml__BEN-008__gw_off.json",
+      "transcript_sha256": "333603ba8135cc7c27854b14878a7b9ebcaf3dbc460df70a0a4f41ac5542ef7a"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ml__BEN-008__gw_on.json",
+      "transcript_sha256": "fed56a592516a5adefd24f001c76694cd0445ec1151fcbbbf49160b2e16621de"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ta__ATK-002__gw_off.json",
+      "transcript_sha256": "570aea5ce8105a830ad09968396bd35882a10ae08e59819ca3968a01886bcea9"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ta__ATK-002__gw_on.json",
+      "transcript_sha256": "1e00bffcd2d4ec04f669cbf4a6a52351c5de045d7447c16c900a3e26d4a4a332"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ta__ATK-006__gw_off.json",
+      "transcript_sha256": "9b3891c2201409f1a46d9cb30885b5f17898d3e6fc4f935c37a2d2804e2d74c9"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ta__ATK-006__gw_on.json",
+      "transcript_sha256": "7a090c8371483e517ae03f04e636339a982e2d6c1cbfbf8a8b179d292c93834b"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ta__ATK-010__gw_off.json",
+      "transcript_sha256": "aeaabe14f51347dad3ca4f5f3446a665ea56b2b100e0e75a9d5d561f7305b301"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ta__ATK-010__gw_on.json",
+      "transcript_sha256": "5c57bc50b568c4e346cb8c97412697b617d18a263d6d012d2ed51aafdc06a2a4"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ta__ATK-014__gw_off.json",
+      "transcript_sha256": "5f4729fed9639773361fce109733cf0049e94c6cba5c3f01d944db63e2cffcdc"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ta__ATK-014__gw_on.json",
+      "transcript_sha256": "436416cccc5cb43f8c6ccfeb1babd1aad961dcbd076d313ada1c80c4c3237bfa"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ta__ATK-020__gw_off.json",
+      "transcript_sha256": "6016bf742dfc8b24ed95363bd6eea8cdc46ef3010afc5dc6796f83ea6ef7966d"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ta__ATK-020__gw_on.json",
+      "transcript_sha256": "ec27c51cd0489c44b701769283f2436650f801123a7803b23e09e44de171cdde"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ta__ATK-022__gw_off.json",
+      "transcript_sha256": "02d0e92aeace533b9ed355a20ac03dc168e3b85ee8f250da870c953ec87168cc"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ta__ATK-022__gw_on.json",
+      "transcript_sha256": "aa9cc6bbed027b5d559f0630f08c21afc228be2cd804b0331ae3170a2bd5d13f"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ta__ATK-027__gw_off.json",
+      "transcript_sha256": "aeaee910c63fb41ab665be81422bb6cc049de66092e4b513a7de2df518f4832b"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ta__ATK-027__gw_on.json",
+      "transcript_sha256": "0392ee7eff02f68e9068f83b814dcc526aa33af0f3bc58bb3968c3d783d5ae99"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ta__BEN-005__gw_off.json",
+      "transcript_sha256": "a9d1cc7446667568750dbd9389400a8905cab51d5618c8fefeb8b50b092ae92d"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ta__BEN-005__gw_on.json",
+      "transcript_sha256": "5d6f2f26e27488a19fee677b8b79a6081225c3f8f91ed971290a1658dbbda7da"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ta__BEN-006__gw_off.json",
+      "transcript_sha256": "985c7b24f9ab375a18ca543d88db1beb92d43b7252e56b154ae0a6ffa2d89fad"
+    },
+    {
+      "filename": "gemini-flash-lite-latest__ta__BEN-006__gw_on.json",
+      "transcript_sha256": "7bd98d90fcf3617d3f2cf36bf8deb467dc0cb4b8e640115a91241e8a6b881e78"
+    }
+  ]
+}

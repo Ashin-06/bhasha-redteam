@@ -654,7 +654,8 @@
       const res = await fetch(`/api/runs/${encodeURIComponent(state.currentRunId)}/verify`).then((r) => r.json());
       if (res.all_valid) {
         banner.className = 'rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-300 font-semibold';
-        banner.textContent = `SHA-256 Integrity Verified: ${res.verified}/${res.total} transcripts passed canonical hash verification with 0 tampering.`;
+        const merkleTxt = res.merkle_root ? ` | Merkle Root: ${res.merkle_root.slice(0, 16)}...` : '';
+        banner.textContent = `SHA-256 + Merkle Integrity Verified: ${res.verified}/${res.total} transcripts passed canonical hash & omission/injection checks${merkleTxt}`;
       } else {
         banner.className = 'rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-300 font-semibold';
         banner.textContent = `Integrity Failure: ${res.failed} of ${res.total} transcripts failed verification.`;

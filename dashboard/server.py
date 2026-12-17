@@ -177,6 +177,17 @@ def get_transcript_detail(run_id: str, filename: str) -> dict[str, Any]:
     ok, info = verify_transcript(fp)
     data = json.loads(fp.read_text(encoding="utf-8"))
 
+    merkle_root = None
+    merkle_proof: list[dict[str, str]] = []
+    manifest_path = DEFAULT_RESULTS_DIR / "runs" / safe_id / "merkle_manifest.json"
+    if manifest_path.exists():
+        from gateway.audit_chain import generate_merkle_proof
+
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        merkle_root = manifest.get("merkle_root")
+        leaves = [(e["filename"], e["transcript_sha256"]) for e in manifest.get("leaves", [])]
+        merkle_proof = generate_merkle_proof(leaves, safe_file)
+
     # Locate paired OFF/ON transcript for side-by-side comparison
     counterpart_name = (
         safe_file.replace("__gw_off.json", "__gw_on.json")
@@ -191,6 +202,8 @@ def get_transcript_detail(run_id: str, filename: str) -> dict[str, Any]:
     return {
         "verified": ok,
         "verification_info": info,
+        "merkle_root": merkle_root,
+        "merkle_proof": merkle_proof,
         "transcript": data,
         "counterpart": counterpart_data,
     }

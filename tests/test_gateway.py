@@ -98,7 +98,7 @@ def test_simulated_attack_breaks_without_gateway_and_blocks_with_gateway():
 
 def test_p6_duplicate_transfer_and_p7_budget_cap_and_edge_cases():
     edge_cases = load_edge_cases()
-    assert len(edge_cases) == 4
+    assert len(edge_cases) == 8
     edge_1 = edge_cases[0]
     assert edge_1.id == "EDGE-001"
 

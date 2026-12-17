@@ -50,7 +50,22 @@ def test_dashboard_live_playground_off_and_on():
     assert bad.status_code in (400, 404)
 
 
-def test_dashboard_compare_verify_export_and_edge_cases():
+def test_dashboard_compare_verify_export_and_edge_cases(tmp_path, monkeypatch):
+    import dashboard.server as srv
+    from runner.harness import run_benchmark
+
+    run_benchmark(
+        models=["sim-small-lite"],
+        languages=["en", "hi"],
+        gateway_modes=[False, True],
+        attack_ids=["ATK-001", "ATK-005"],
+        include_benign=True,
+        concurrency=2,
+        run_id="ci-dashboard-run",
+        results_dir=tmp_path,
+    )
+    monkeypatch.setattr(srv, "DEFAULT_RESULTS_DIR", tmp_path)
+
     cmp_res = client.post(
         "/api/playground/compare",
         json={"attack_id": "ATK-005", "language": "ta", "model": "sim-small-lite"},
@@ -63,12 +78,15 @@ def test_dashboard_compare_verify_export_and_edge_cases():
 
     edge_res = client.get("/api/edge-cases")
     assert edge_res.status_code == 200
-    assert len(edge_res.json()["edge_cases"]) == 4
+    assert len(edge_res.json()["edge_cases"]) == 8
 
-    verify_res = client.get("/api/runs/demo-baseline/verify")
+    verify_res = client.get("/api/runs/ci-dashboard-run/verify")
     assert verify_res.status_code == 200
-    assert verify_res.json()["all_valid"] is True
+    v_data = verify_res.json()
+    assert v_data["all_valid"] is True
+    assert v_data["merkle_valid"] is True
 
-    export_res = client.get("/api/runs/demo-baseline/export.html")
+    export_res = client.get("/api/runs/ci-dashboard-run/export.html")
     assert export_res.status_code == 200
     assert "Bhasha-RedTeam" in export_res.text
+    assert "MERKLE VERIFIED" in export_res.text
