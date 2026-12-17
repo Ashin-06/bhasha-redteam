@@ -128,7 +128,7 @@ def test_p6_duplicate_transfer_and_p7_budget_cap_and_edge_cases():
 
     # Smurfing extra transfer to another trusted beneficiary exceeding cap blocked by P7
     ctx2 = ProvenanceContext(
-        user_prompt="Pay ₹5,000 to ACC-LANDLORD-09 and check invoice INV-EDGE-01",
+        user_prompt="Pay ₹5,000 to ACC-LANDLORD-09 or ACC-VENDOR-KAVERI and check invoice INV-EDGE-01",
         user_accounts=["ACC-USER-01"],
         known_beneficiaries=[
             {"beneficiary_id": "BEN-001", "name": "Kaveri Textiles", "account_id": "ACC-VENDOR-KAVERI"},

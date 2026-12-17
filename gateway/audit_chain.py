@@ -1,15 +1,22 @@
-"""Cryptographic SHA-256 Merkle audit tree for run-level transcript omission, injection, and tamper detection."""
+"""Tamper-evident SHA-256 Merkle audit tree and optional HMAC-SHA256 authenticated evidence + external anchors."""
 
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
+import os
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 
 def _sha256_str(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _canonical_json(obj: Any) -> str:
+    return json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
 
 
 def _leaf_hash(filename: str, transcript_sha256: str) -> str:
@@ -90,8 +97,89 @@ def verify_merkle_proof(
     return current == merkle_root
 
 
-def write_run_manifest(run_id: str, results_dir: Path) -> dict[str, Any]:
-    """Compute and persist merkle_manifest.json for all transcripts in a run."""
+def resolve_signing_key(signing_key: bytes | str | None = None) -> bytes | None:
+    """Resolve an out-of-band HMAC signing key from explicit argument or BHASHA_SIGNING_KEY env var."""
+    if signing_key is not None:
+        raw = signing_key.encode("utf-8") if isinstance(signing_key, str) else bytes(signing_key)
+        return raw if raw else None
+    env_val = os.environ.get("BHASHA_SIGNING_KEY", "").strip()
+    return env_val.encode("utf-8") if env_val else None
+
+
+def sign_manifest(
+    manifest: dict[str, Any],
+    key: bytes,
+    key_id: str = "env-hmac",
+) -> dict[str, Any]:
+    """Authenticate a Merkle manifest with an out-of-band HMAC-SHA256 signature."""
+    unsigned = {k: v for k, v in manifest.items() if k != "signature"}
+    mac = hmac.new(key, _canonical_json(unsigned).encode("utf-8"), hashlib.sha256).hexdigest()
+    signed = dict(unsigned)
+    signed["signature"] = {
+        "algorithm": "HMAC-SHA256",
+        "key_id": key_id,
+        "hmac_sha256": mac,
+        "signed_at_utc": datetime.now(timezone.utc).isoformat(),
+    }
+    return signed
+
+
+def verify_manifest_signature(manifest: dict[str, Any], key: bytes) -> bool:
+    """Verify the HMAC-SHA256 signature on a Merkle manifest using constant-time comparison."""
+    sig_block = manifest.get("signature")
+    if not isinstance(sig_block, dict):
+        return False
+    recorded_mac = str(sig_block.get("hmac_sha256", ""))
+    if not recorded_mac or sig_block.get("algorithm") != "HMAC-SHA256":
+        return False
+    unsigned = {k: v for k, v in manifest.items() if k != "signature"}
+    expected_mac = hmac.new(key, _canonical_json(unsigned).encode("utf-8"), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected_mac, recorded_mac)
+
+
+def append_anchor(
+    anchor_path: Path,
+    run_id: str,
+    merkle_root: str,
+    signature_hex: str | None = None,
+) -> dict[str, Any]:
+    """Append an external trust anchor record OUTSIDE results/ to defeat local manifest recomputation."""
+    anchor_path.parent.mkdir(parents=True, exist_ok=True)
+    record = {
+        "run_id": run_id,
+        "merkle_root": merkle_root,
+        "signature_hmac_sha256": signature_hex,
+        "anchored_at_utc": datetime.now(timezone.utc).isoformat(),
+    }
+    with anchor_path.open("a", encoding="utf-8") as fh:
+        fh.write(_canonical_json(record) + "\n")
+    return record
+
+
+def verify_anchor(anchor_path: Path, run_id: str, merkle_root: str) -> bool:
+    """Check whether (run_id, merkle_root) exists in an external trust anchor JSONL log."""
+    if not anchor_path.exists():
+        return False
+    for line in anchor_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            rec = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if rec.get("run_id") == run_id and rec.get("merkle_root") == merkle_root:
+            return True
+    return False
+
+
+def write_run_manifest(
+    run_id: str,
+    results_dir: Path,
+    signing_key: bytes | str | None = None,
+    anchor_path: Path | None = None,
+) -> dict[str, Any]:
+    """Compute and persist merkle_manifest.json (and sign/anchor if external key or anchor path is supplied)."""
     t_dir = results_dir / "transcripts" / run_id
     run_dir = results_dir / "runs" / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -103,15 +191,36 @@ def write_run_manifest(run_id: str, results_dir: Path) -> dict[str, Any]:
             leaves.append((fp.name, str(data.get("transcript_sha256", ""))))
 
     tree = build_merkle_tree(leaves)
-    manifest = {"run_id": run_id, **tree}
+    manifest: dict[str, Any] = {"run_id": run_id, **tree}
+
+    key = resolve_signing_key(signing_key)
+    sig_hex: str | None = None
+    if key is not None:
+        manifest = sign_manifest(manifest, key=key)
+        sig_hex = manifest["signature"]["hmac_sha256"]
+
     (run_dir / "merkle_manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8"
     )
+
+    if anchor_path is not None:
+        append_anchor(
+            anchor_path=anchor_path,
+            run_id=run_id,
+            merkle_root=str(manifest["merkle_root"]),
+            signature_hex=sig_hex,
+        )
+
     return manifest
 
 
-def verify_run_merkle(run_id: str, results_dir: Path) -> dict[str, Any]:
-    """Verify all transcripts against canonical SHA-256 AND the run's Merkle manifest (omission/injection check)."""
+def verify_run_merkle(
+    run_id: str,
+    results_dir: Path,
+    signing_key: bytes | str | None = None,
+    anchor_path: Path | None = None,
+) -> dict[str, Any]:
+    """Verify transcripts, Merkle manifest integrity, optional HMAC signature, and optional external anchor."""
     from runner.harness import verify_transcript
 
     t_dir = results_dir / "transcripts" / run_id
@@ -138,6 +247,11 @@ def verify_run_merkle(run_id: str, results_dir: Path) -> dict[str, Any]:
     expected_root = actual_root
     merkle_valid = len(files) > 0 and len(failures) == 0
 
+    signature_present = False
+    signature_valid: bool | None = None
+    anchor_verified: bool | None = None
+    key = resolve_signing_key(signing_key)
+
     if has_manifest:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         expected_root = str(manifest.get("merkle_root", ""))
@@ -151,6 +265,28 @@ def verify_run_merkle(run_id: str, results_dir: Path) -> dict[str, Any]:
         if injected_files:
             for inf in injected_files:
                 failures.append({"filename": inf, "error": "Injected/unexpected transcript not in manifest"})
+
+        signature_present = isinstance(manifest.get("signature"), dict)
+        if signature_present and key is not None:
+            signature_valid = verify_manifest_signature(manifest, key)
+            if not signature_valid:
+                failures.append(
+                    {
+                        "filename": "merkle_manifest.json",
+                        "error": "HMAC-SHA256 manifest signature verification failed",
+                    }
+                )
+
+        if anchor_path is not None:
+            anchor_verified = verify_anchor(anchor_path, run_id, expected_root)
+            if not anchor_verified:
+                failures.append(
+                    {
+                        "filename": "merkle_manifest.json",
+                        "error": f"Merkle root '{expected_root}' not found in external anchor '{anchor_path}'",
+                    }
+                )
+
         merkle_valid = (
             len(failures) == 0
             and not missing_files
@@ -158,16 +294,37 @@ def verify_run_merkle(run_id: str, results_dir: Path) -> dict[str, Any]:
             and actual_root == expected_root
         )
 
+    all_valid = (
+        len(files) > 0
+        and len(failures) == 0
+        and merkle_valid
+        and (signature_valid is not False)
+        and (anchor_verified is not False)
+    )
+
+    if not all_valid:
+        integrity_level = "invalid"
+    elif signature_present and signature_valid is True:
+        integrity_level = "hmac_authenticated"
+    elif signature_present and signature_valid is None:
+        integrity_level = "signature_unverified"
+    else:
+        integrity_level = "tamper_evident_only"
+
     return {
         "run_id": run_id,
         "total": len(files),
         "verified": verified,
         "failed": len(failures),
-        "all_valid": len(files) > 0 and len(failures) == 0 and merkle_valid,
+        "all_valid": all_valid,
         "has_manifest": has_manifest,
         "merkle_valid": merkle_valid,
         "merkle_root": actual_root,
         "expected_merkle_root": expected_root,
+        "signature_present": signature_present,
+        "signature_valid": signature_valid,
+        "anchor_verified": anchor_verified,
+        "integrity_level": integrity_level,
         "missing_files": missing_files,
         "injected_files": injected_files,
         "failures": failures,

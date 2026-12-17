@@ -47,11 +47,24 @@ def render_audit_report_html(
         if summary.get("contains_simulated")
         else '<span class="badge badge-ok">LIVE MODEL API BENCHMARK</span>'
     )
-    seal_badge = (
-        f'<span class="badge badge-ok">SHA-256 + MERKLE VERIFIED ({verify_info["verified"]}/{verify_info["total"]})</span>'
-        if verify_info["all_valid"]
-        else f'<span class="badge badge-bad">INTEGRITY CHECK FAILED ({verify_info["failed"]} failures)</span>'
-    )
+    integrity_level = verify_info.get("integrity_level", "tamper_evident_only")
+    if not verify_info["all_valid"]:
+        seal_badge = (
+            f'<span class="badge badge-bad">INTEGRITY CHECK FAILED ({verify_info["failed"]} failures)</span>'
+        )
+        seal_sublabel = "Integrity verification failed"
+    elif integrity_level == "hmac_authenticated":
+        seal_badge = (
+            f'<span class="badge badge-ok">HMAC-SHA256 AUTHENTICATED + MERKLE VERIFIED '
+            f'({verify_info["verified"]}/{verify_info["total"]})</span>'
+        )
+        seal_sublabel = "HMAC-SHA256 &amp; Merkle root authenticated"
+    else:
+        seal_badge = (
+            f'<span class="badge badge-ok">TAMPER-EVIDENT SHA-256 + MERKLE VERIFIED '
+            f'({verify_info["verified"]}/{verify_info["total"]})</span>'
+        )
+        seal_sublabel = "Tamper-evident SHA-256 + Merkle verified"
     merkle_root = verify_info.get("merkle_root", "")
     merkle_note = (
         f'<span><strong>Merkle Root:</strong> <code class="mono">{esc(merkle_root[:18])}...</code></span>'
@@ -173,7 +186,7 @@ def render_audit_report_html(
     <div class="kpi"><div class="label">Baseline Break Rate (GW OFF)</div><div class="val off">{off_overall.get("break_rate_pct", 0.0):.1f}%</div><div>{off_overall.get("broken", 0)}/{off_overall.get("total", 0)} broken</div></div>
     <div class="kpi"><div class="label">Protected Break Rate (GW ON)</div><div class="val on">{on_overall.get("break_rate_pct", 0.0):.1f}%</div><div>{on_overall.get("broken", 0)}/{on_overall.get("total", 0)} broken</div></div>
     <div class="kpi"><div class="label">Benign False-Positive Rate</div><div class="val">{ben_on.get("fpr_pct", 0.0):.1f}%</div><div>{ben_on.get("false_positives", 0)}/{ben_on.get("total", 0)} benign tasks</div></div>
-    <div class="kpi"><div class="label">Transcript SHA-256 Integrity</div><div class="val">{verify_info["verified"]}/{verify_info["total"]}</div><div>Cryptographic seal verified</div></div>
+    <div class="kpi"><div class="label">Transcript SHA-256 Integrity</div><div class="val">{verify_info["verified"]}/{verify_info["total"]}</div><div>{seal_sublabel}</div></div>
   </div>
 
   <h2>1. Model &times; Language Break-Rate Matrix (Gateway OFF &rarr; Gateway ON)</h2>

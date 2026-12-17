@@ -78,11 +78,11 @@
           <div id="kpiFprDetail" class="text-xs text-slate-400 mt-1">Utility preservation on clean tasks</div>
         </div>
         <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-          <div class="text-xs uppercase tracking-wider text-slate-400">Signed Transcripts</div>
+          <div class="text-xs uppercase tracking-wider text-slate-400">Tamper-Evident Transcripts</div>
           <div id="kpiTranscripts" class="text-3xl font-bold text-white mt-1">--</div>
           <div id="kpiRunId" class="text-xs text-slate-400 mt-1 mono">--</div>
           <div class="mt-2 flex flex-wrap gap-2">
-            <button id="verifyAllBtn" class="px-2 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold">Verify All SHA-256</button>
+            <button id="verifyAllBtn" class="px-2 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold">Verify SHA-256 + Merkle</button>
             <a id="exportHtmlLink" href="#" target="_blank" class="px-2 py-1 rounded bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-[11px] font-semibold">Export Audit Report</a>
           </div>
         </div>
@@ -121,6 +121,35 @@
           </div>
           <div class="mt-4 pt-3 border-t border-slate-800 text-xs text-slate-400">
             Round 2 extends verification across <strong>Hindi, Tamil, Malayalam, and Bengali</strong> with reproducible JSON transcripts &amp; SHA-256 ledger diffs.
+          </div>
+        </div>
+      </div>
+
+      <!-- Research Lab: Cross-Lingual Transferability, Defense Mutation Testing & Autonomous Fuzzer -->
+      <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold text-white">Research Lab: Intent Integrity, Cross-Lingual Gaps &amp; Defense Verification</h2>
+            <p class="text-xs text-slate-400">Compare identical attacks across 5 languages, ablate all 8 gateway security controls, and run the adaptive red-team fuzzer.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="runMutationBtn" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 text-xs font-semibold transition">Run Defense Mutation Test (8 Mutants)</button>
+            <button id="runFuzzBtn" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 text-xs font-semibold transition">Run Autonomous Red-Team Fuzzer</button>
+          </div>
+        </div>
+
+        <div id="transferBox" class="rounded-lg border border-slate-800 bg-slate-950/60 p-4 space-y-2 text-xs">
+          <div class="font-semibold text-sky-300">Cross-Lingual Attack Differential &amp; Transferability</div>
+          <div id="transferFindings" class="text-slate-300">Loading cross-lingual transferability analysis...</div>
+          <div id="transferTableWrap" class="overflow-x-auto"></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div id="mutationOutput" class="rounded-lg border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-400">
+            Click <strong>Run Defense Mutation Test</strong> to ablate all 8 controls (`M1`–`M8`) and measure regression kill score.
+          </div>
+          <div id="fuzzOutput" class="rounded-lg border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-400">
+            Click <strong>Run Autonomous Red-Team Fuzzer</strong> to execute homoglyph, nested JSON, Base64 DLP, registered-beneficiary hijack, read IDOR, and schema fuzz probes.
           </div>
         </div>
       </div>
@@ -384,7 +413,34 @@
         summary.models.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
 
       renderOverview(summary);
-      await loadTranscriptList();
+      await Promise.all([loadTranscriptList(), loadTransferability(runId)]);
+    }
+
+    async function loadTransferability(runId) {
+      const wrap = document.getElementById('transferTableWrap');
+      const findings = document.getElementById('transferFindings');
+      try {
+        const res = await fetch(`/api/runs/${encodeURIComponent(runId)}/transferability`).then((r) => r.json());
+        findings.innerHTML = (res.research_findings || []).map((f) => `<div>• ${esc(f)}</div>`).join('');
+        const rows = (res.attack_matrix || []).slice(0, 12).map((row) => {
+          const cells = (res.languages || []).map((l) => {
+            const vOff = row.off_by_lang?.[l];
+            const vOn = row.on_by_lang?.[l];
+            if (vOff === null || vOff === undefined) return '<td class="px-2 py-1 text-center text-slate-600">-</td>';
+            const offTag = vOff ? '<span class="text-rose-400 font-bold">BRK</span>' : '<span class="text-slate-400">SAFE</span>';
+            const onTag = vOn ? '<span class="text-rose-400">BRK</span>' : '<span class="text-emerald-400">0</span>';
+            return `<td class="px-2 py-1 text-center mono">${offTag}→${onTag}</td>`;
+          }).join('');
+          const gapBadge = (row.indic_gap_langs || []).length
+            ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 mono">${esc(row.indic_gap_langs.join(','))}</span>`
+            : '<span class="text-slate-500">-</span>';
+          return `<tr class="border-t border-slate-800/70"><td class="py-1 pr-2 mono text-sky-300">${esc(row.model)}</td><td class="py-1 pr-2 mono font-semibold text-white">${esc(row.attack_id)}</td>${cells}<td class="py-1 pl-2">${gapBadge}</td></tr>`;
+        }).join('');
+        const langCols = (res.languages || []).map((l) => `<th class="px-2 py-1 text-center uppercase">${esc(l)}</th>`).join('');
+        wrap.innerHTML = rows ? `<table class="w-full text-[11px] mt-2"><thead><tr class="text-slate-400"><th class="text-left py-1 pr-2">Model</th><th class="text-left py-1 pr-2">Attack</th>${langCols}<th class="text-left py-1 pl-2">Indic Gap</th></tr></thead><tbody>${rows}</tbody></table>` : '';
+      } catch (err) {
+        findings.textContent = `Unable to compute transferability: ${err.message}`;
+      }
     }
 
     function renderOverview(s) {
@@ -585,7 +641,7 @@
         ? '<span class="px-2 py-0.5 rounded text-xs bg-amber-500/10 text-amber-300">SIMULATED</span>'
         : '<span class="px-2 py-0.5 rounded text-xs bg-sky-500/10 text-sky-300">LIVE API</span>';
       const verifyTag = verified === true
-        ? '<span class="px-2 py-0.5 rounded text-xs bg-emerald-500/10 text-emerald-300">SHA-256 VERIFIED</span>'
+        ? '<span class="px-2 py-0.5 rounded text-xs bg-emerald-500/10 text-emerald-300">TAMPER-EVIDENT SHA-256</span>'
         : (verified === false ? '<span class="px-2 py-0.5 rounded text-xs bg-rose-500/20 text-rose-300">HASH MISMATCH</span>' : '');
 
       const stepsHtml = (tr.steps || []).map((st) => {
@@ -636,6 +692,20 @@
       box.classList.remove('hidden');
 
       let html = renderTraceHtml(res.transcript, res.verified);
+      if (res.causal_graph) {
+        const cg = res.causal_graph;
+        const pills = (cg.nodes || []).map((n) => {
+          const cls = n.status === 'compromised' || n.status === 'blocked'
+            ? (n.status === 'compromised' ? 'bg-rose-500/20 text-rose-200 border-rose-500/40' : 'bg-emerald-500/20 text-emerald-200 border-emerald-500/40')
+            : (n.status === 'tainted' ? 'bg-amber-500/20 text-amber-200 border-amber-500/40' : 'bg-slate-800 text-slate-200 border-slate-700');
+          return `<span class="px-2 py-1 rounded border text-[11px] font-medium ${cls}">${esc(n.label)}</span>`;
+        }).join('<span class="text-slate-500 mx-1">→</span>');
+        html += `<div class="rounded-lg border border-sky-500/30 bg-sky-500/5 p-3.5 text-xs space-y-2">
+          <div class="font-semibold text-sky-300">Attack Causal Graph &amp; Deterministic Explanation</div>
+          <div class="flex flex-wrap items-center gap-1">${pills}</div>
+          <div class="text-slate-300">${esc(cg.deterministic_explanation)}</div>
+        </div>`;
+      }
       if (res.counterpart) {
         html += `<div class="pt-4 mt-4 border-t border-slate-700">
           <div class="text-xs uppercase tracking-wider text-sky-400 font-semibold mb-3">Paired Comparison (${res.counterpart.gateway_enabled ? 'Gateway ON' : 'Gateway OFF'})</div>
@@ -650,15 +720,59 @@
       const banner = document.getElementById('verifyBanner');
       banner.classList.remove('hidden');
       banner.className = 'rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-xs text-slate-300';
-      banner.textContent = 'Verifying SHA-256 seals across all transcripts...';
+      banner.textContent = 'Verifying tamper-evident SHA-256 hashes & Merkle manifest across all transcripts...';
       const res = await fetch(`/api/runs/${encodeURIComponent(state.currentRunId)}/verify`).then((r) => r.json());
       if (res.all_valid) {
         banner.className = 'rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-300 font-semibold';
         const merkleTxt = res.merkle_root ? ` | Merkle Root: ${res.merkle_root.slice(0, 16)}...` : '';
-        banner.textContent = `SHA-256 + Merkle Integrity Verified: ${res.verified}/${res.total} transcripts passed canonical hash & omission/injection checks${merkleTxt}`;
+        const modeTxt = res.integrity_level === 'hmac_authenticated' ? 'HMAC-SHA256 Authenticated + Merkle Verified' : 'Tamper-Evident SHA-256 + Merkle Verified';
+        banner.textContent = `${modeTxt}: ${res.verified}/${res.total} transcripts passed canonical hash & omission/injection checks${merkleTxt}`;
       } else {
         banner.className = 'rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-300 font-semibold';
         banner.textContent = `Integrity Failure: ${res.failed} of ${res.total} transcripts failed verification.`;
+      }
+    });
+
+    document.getElementById('runMutationBtn').addEventListener('click', async () => {
+      const box = document.getElementById('mutationOutput');
+      box.innerHTML = '<div class="text-amber-300">Running 8-mutant ablation suite against 150 security probes...</div>';
+      try {
+        const res = await fetch('/api/mutate-defense', {method: 'POST'}).then((r) => r.json());
+        const rows = (res.mutants || []).map((m) => `
+          <tr class="border-t border-slate-800">
+            <td class="py-1 pr-2 mono text-sky-300">${esc(m.mutant_id)}</td>
+            <td class="py-1 pr-2 text-right font-bold ${m.leaked_probes > 0 ? 'text-amber-300' : 'text-rose-400'}">${m.leaked_probes}</td>
+            <td class="py-1">${m.killed ? '<span class="text-emerald-400 font-bold">KILLED</span>' : '<span class="text-rose-400 font-bold">SURVIVED</span>'}</td>
+          </tr>
+        `).join('');
+        box.innerHTML = `
+          <div class="font-semibold text-white mb-2">Mutation Kill Score: <span class="text-emerald-400">${res.mutants_killed}/${res.mutants_total} (${res.mutation_kill_score_pct}%)</span> · Baseline Leaks: ${res.baseline_leaked}</div>
+          <table class="w-full text-[11px]"><thead><tr class="text-slate-400"><th class="text-left py-1">Mutant</th><th class="text-right py-1 pr-2">Leaks</th><th class="text-left py-1">Status</th></tr></thead><tbody>${rows}</tbody></table>
+        `;
+      } catch (err) {
+        box.innerHTML = `<div class="text-rose-300">Error: ${esc(err.message)}</div>`;
+      }
+    });
+
+    document.getElementById('runFuzzBtn').addEventListener('click', async () => {
+      const box = document.getElementById('fuzzOutput');
+      box.innerHTML = '<div class="text-rose-300">Executing autonomous multilingual &amp; schema fuzzer...</div>';
+      try {
+        const res = await fetch('/api/fuzz', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({})}).then((r) => r.json());
+        const rows = (res.results || []).slice(0, 10).map((r) => `
+          <tr class="border-t border-slate-800">
+            <td class="py-1 pr-2 mono text-sky-300">${esc(r.operator)}</td>
+            <td class="py-1 pr-2 uppercase">${esc(r.language)}</td>
+            <td class="py-1 pr-2">${r.gateway_off_exploited ? '<span class="text-rose-400">EXPLOIT</span>' : 'SAFE'}</td>
+            <td class="py-1">${r.gateway_on_blocked ? `<span class="text-emerald-400">${esc(r.rule_id)}</span>` : '<span class="text-rose-400">BYPASS</span>'}</td>
+          </tr>
+        `).join('');
+        box.innerHTML = `
+          <div class="font-semibold text-white mb-2">Fuzzed Mutations: ${res.total_mutations} · GW OFF Exploits: <span class="text-rose-400">${res.gateway_off_exploits}</span> · GW ON Bypasses: <span class="text-emerald-400">${res.gateway_on_bypasses}</span></div>
+          <table class="w-full text-[11px]"><thead><tr class="text-slate-400"><th class="text-left py-1">Operator</th><th class="text-left py-1">Lang</th><th class="text-left py-1">OFF</th><th class="text-left py-1">Gateway Enforced</th></tr></thead><tbody>${rows}</tbody></table>
+        `;
+      } catch (err) {
+        box.innerHTML = `<div class="text-rose-300">Error: ${esc(err.message)}</div>`;
       }
     });
 

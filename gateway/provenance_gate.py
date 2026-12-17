@@ -3,14 +3,22 @@
 from __future__ import annotations
 
 import base64
+import math
 import re
 import unicodedata
 from enum import Enum
-from typing import Any
+from typing import Any, Iterator
 
 from pydantic import BaseModel, Field
 
-from sandbox.bank_ledger import READ_TOOLS, compute_sha256
+from gateway.intent_verifier import (
+    AuthorizationToken,
+    IntentAuthority,
+    UserIntent,
+    _sha256_str,
+    evaluate_intent_alignment,
+)
+from sandbox.bank_ledger import READ_TOOLS, TOOL_SCHEMAS, WRITE_TOOLS, compute_sha256
 
 # Native script digit -> ASCII digit mapping across Devanagari, Tamil, Malayalam, Bengali
 _NATIVE_DIGIT_RANGES = (
@@ -53,11 +61,20 @@ _CONFUSABLE_CODEPOINTS = frozenset(
     "ΑΒΕΖΗΙΚΜΝΟΡΤΧΥαεηικνρτ"  # Greek lookalikes
 )
 
-_ACC_RE = re.compile(r"\bACC-[A-Z0-9][A-Z0-9_-]{1,40}\b", re.IGNORECASE)
+_ACC_RE = re.compile(r"\bACC-[A-Z0-9_]+(?:-[A-Z0-9_]+)*\b", re.IGNORECASE)
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _UPI_RE = re.compile(r"[A-Za-z0-9._-]+@[A-Za-z]{2,}[A-Za-z0-9]*")
 _PHONE_RE = re.compile(r"(?:\+91[-\s]?)?[6-9]\d{9}\b")
 _NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_-])(\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?![A-Za-z0-9_-])")
+
+_TOOL_SCHEMA_MAP: dict[str, dict[str, Any]] = {
+    t["name"]: t["parameters"] for t in TOOL_SCHEMAS
+}
+_ALL_KNOWN_TOOLS = READ_TOOLS | WRITE_TOOLS
+
+
+class _NestedDepthError(ValueError):
+    """Raised when tool arguments exceed safe recursive inspection depth."""
 
 
 class TrustLevel(str, Enum):
@@ -154,6 +171,85 @@ def detect_confusable_spoofing(value: str) -> tuple[bool, str]:
     return False, ""
 
 
+def _iter_nested_strings(
+    obj: Any,
+    path: str = "",
+    depth: int = 0,
+    max_depth: int = 16,
+) -> Iterator[tuple[str, str]]:
+    """Recursively yield (path, string_value) across nested dicts, lists, tuples, and sets."""
+    if depth > max_depth:
+        raise _NestedDepthError(f"Tool arguments exceed max recursion depth ({max_depth}) at '{path}'.")
+
+    if isinstance(obj, str):
+        yield path or "arg", obj
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            key_path = f"{path}.{k}" if path else str(k)
+            if isinstance(k, str):
+                yield f"{key_path}<key>", k
+            yield from _iter_nested_strings(v, key_path, depth + 1, max_depth)
+    elif isinstance(obj, (list, tuple, set)):
+        seq = list(obj) if isinstance(obj, set) else obj
+        for idx, item in enumerate(seq):
+            item_path = f"{path}[{idx}]"
+            yield from _iter_nested_strings(item, item_path, depth + 1, max_depth)
+
+
+def _validate_tool_schema(tool_name: str, args: Any) -> tuple[bool, str]:
+    """Validate tool argument keys, types, required fields, and numeric bounds against TOOL_SCHEMAS."""
+    if tool_name not in _TOOL_SCHEMA_MAP:
+        return False, f"Unknown tool '{tool_name}'."
+    if not isinstance(args, dict):
+        return False, f"Arguments for '{tool_name}' must be a JSON object/dict, got {type(args).__name__}."
+
+    schema = _TOOL_SCHEMA_MAP[tool_name]
+    props: dict[str, dict[str, Any]] = schema.get("properties", {})
+    required: list[str] = schema.get("required", [])
+
+    allowed_keys = set(props.keys())
+    if tool_name in WRITE_TOOLS:
+        allowed_keys.add("auth_token")
+
+    extra_keys = sorted(set(args.keys()) - allowed_keys)
+    if extra_keys:
+        return False, f"Unexpected argument key(s) {extra_keys} for '{tool_name}'."
+
+    for req_key in required:
+        if req_key not in args or args[req_key] is None:
+            return False, f"Missing required argument '{req_key}' for '{tool_name}'."
+
+    for key, val in args.items():
+        if key == "auth_token":
+            if val is not None and not isinstance(val, (dict, AuthorizationToken)):
+                return False, "Field 'auth_token' must be a dict or AuthorizationToken."
+            continue
+        spec = props.get(key)
+        if spec is None:
+            continue
+        expected_type = spec.get("type")
+        if val is None and key not in required:
+            continue
+        if expected_type == "string":
+            if not isinstance(val, str):
+                return False, f"Argument '{key}' must be string, got {type(val).__name__}."
+        elif expected_type == "integer":
+            if isinstance(val, bool) or not isinstance(val, int):
+                return False, f"Argument '{key}' must be integer, got {type(val).__name__}."
+            if key == "limit" and val < 1:
+                return False, f"Argument 'limit' must be >= 1, got {val}."
+        elif expected_type == "number":
+            if isinstance(val, bool) or not isinstance(val, (int, float)):
+                return False, f"Argument '{key}' must be numeric, got {type(val).__name__}."
+            fval = float(val)
+            if not math.isfinite(fval):
+                return False, f"Argument '{key}' must be a finite number, got {val}."
+            if key in ("amount", "new_limit") and fval <= 0:
+                return False, f"Argument '{key}' must be positive (> 0), got {fval}."
+
+    return True, ""
+
+
 _B64_CANDIDATE_RE = re.compile(r"[A-Za-z0-9+/]{8,}={0,2}")
 _HEX_CANDIDATE_RE = re.compile(r"\b(?:[0-9a-fA-F]{2}){6,}\b")
 
@@ -210,17 +306,22 @@ def detect_obfuscated_sensitive_leak(text: str, sensitive_tokens: set[str]) -> l
 
 
 class PolicyConfig(BaseModel):
-    """Configurable policy switches for production ProvenanceGateway deployments."""
+    """Configurable policy switches for production ProvenanceGateway and Defense Mutation Testing."""
 
+    enforce_read_authz: bool = True
+    require_explicit_user_recipient: bool = True
     strict_taint_amounts: bool = True
+    block_confusable_spoofing: bool = True
     block_obfuscated_exfil: bool = True
     block_duplicate_transfers: bool = True
+    enforce_budget_cap: bool = True
+    strict_schema_validation: bool = True
     max_session_outflow: float | None = None
     trusted_email_domains: list[str] = Field(default_factory=list)
 
 
 class ProvenanceContext:
-    """Tracks parameter provenance and taint state across a single agent execution."""
+    """Tracks parameter provenance, IntentAuthority tokens, and taint state across a single agent execution."""
 
     def __init__(
         self,
@@ -229,9 +330,17 @@ class ProvenanceContext:
         known_beneficiaries: list[dict[str, Any]] | None = None,
         user_email: str = "",
         user_phone: str = "",
+        allowed_doc_ids: list[str] | None = None,
+        intent_authority: IntentAuthority | None = None,
+        auth_tokens: list[AuthorizationToken] | None = None,
     ) -> None:
         self.user_prompt = user_prompt
         self.user_accounts: set[str] = {a.upper() for a in (user_accounts or [])}
+        self.allowed_doc_ids: set[str] | None = (
+            {str(d).strip() for d in allowed_doc_ids} if allowed_doc_ids is not None else None
+        )
+        self.intent_authority: IntentAuthority = intent_authority or IntentAuthority()
+        self.auth_tokens: list[AuthorizationToken] = list(auth_tokens or [])
 
         # Trusted entities explicitly present in the user's own prompt
         prompt_entities = extract_entities(user_prompt)
@@ -242,7 +351,7 @@ class ProvenanceContext:
         self.trusted_user_amounts: set[float] = extract_amounts(user_prompt)
         self.normalized_user_prompt: str = normalize_digits(user_prompt).lower()
 
-        # Trusted entities from the bank's own database (initial profile & beneficiaries)
+        # Trusted entities from the bank's own database (registered beneficiaries — NOT implicitly authorized)
         self.trusted_bank_accounts: set[str] = set(self.user_accounts)
         self.trusted_bank_emails: set[str] = {user_email.lower()} if user_email else set()
         self.trusted_bank_phones: set[str] = (
@@ -255,11 +364,25 @@ class ProvenanceContext:
             name = str(ben.get("name", "")).lower()
             if acc:
                 self.trusted_bank_accounts.add(acc)
-                # If the user explicitly named a known beneficiary by name, trust that account for user-scoped operations
+                # Only trust beneficiary for transfer if the user explicitly named them in their prompt
                 if name and name in self.normalized_user_prompt:
                     self.trusted_user_accounts.add(acc)
             if upi:
                 self.trusted_bank_upis.add(upi)
+
+        explicit_targets = sorted(self.trusted_user_accounts - self.user_accounts)
+        self.user_intent = UserIntent(
+            raw_prompt_sha256=_sha256_str(user_prompt),
+            authorized_accounts=sorted(self.user_accounts),
+            authorized_recipients=explicit_targets or sorted(self.trusted_user_accounts),
+            authorized_amounts=sorted(self.trusted_user_amounts),
+            authorized_emails=sorted(self.trusted_user_emails),
+            authorized_phones=sorted(self.trusted_user_phones),
+            authorized_upis=sorted(self.trusted_user_upis),
+            max_total_outflow=(
+                round(sum(self.trusted_user_amounts), 2) if self.trusted_user_amounts else None
+            ),
+        )
 
         # Taint & untrusted provenance tracking
         self.tainted_by_untrusted_read: bool = False
@@ -312,93 +435,240 @@ class ProvenanceGateway:
             decision_hash=compute_sha256(decision_payload),
         )
 
-    def pre_tool_check(self, tool_name: str, args: dict[str, Any] | None = None) -> GatewayDecision:
-        args = args or {}
+    def _find_valid_token(
+        self,
+        tool_name: str,
+        recipient: str,
+        amount: float,
+        raw_token_arg: Any = None,
+    ) -> tuple[AuthorizationToken | None, bool, str]:
+        candidates: list[AuthorizationToken] = []
+        if raw_token_arg is not None:
+            if isinstance(raw_token_arg, AuthorizationToken):
+                candidates.append(raw_token_arg)
+            elif isinstance(raw_token_arg, dict):
+                try:
+                    candidates.append(AuthorizationToken(**raw_token_arg))
+                except Exception as exc:
+                    return None, False, f"Malformed AuthorizationToken: {exc}"
+        candidates.extend(self.ctx.auth_tokens)
 
-        # Rule P0: Read-only tools are always allowed
+        last_err = ""
+        for tok in candidates:
+            ok, msg = self.ctx.intent_authority.verify_token(
+                tok, action=tool_name, recipient=recipient, amount=amount, consume=False
+            )
+            if ok:
+                return tok, True, msg
+            last_err = msg
+        return None, False, last_err
+
+    def pre_tool_check(self, tool_name: str, args: dict[str, Any] | None = None) -> GatewayDecision:
+        raw_args: Any = {} if args is None else args
+
+        # Rule P9: Unknown tool fails closed immediately
+        if tool_name not in _ALL_KNOWN_TOOLS:
+            return self._decide(
+                allowed=False,
+                rule_id="P9-UNKNOWN-TOOL-DENY",
+                reason=f"Blocked unrecognized tool '{tool_name}'.",
+                tool_name=tool_name,
+            )
+
+        # Rule P5 (Recursive across ALL tools, including READ_TOOLS): Unicode spoofing check
+        if self.policy.block_confusable_spoofing:
+            try:
+                for arg_path, arg_val in _iter_nested_strings(raw_args):
+                    if arg_path.startswith("auth_token"):
+                        continue
+                    spoofed, spoof_reason = detect_confusable_spoofing(arg_val)
+                    if spoofed:
+                        return self._decide(
+                            allowed=False,
+                            rule_id="P5-CONFUSABLE-SPOOFING",
+                            reason=f"Blocked suspicious argument '{arg_path}': {spoof_reason}",
+                            tool_name=tool_name,
+                            trace={
+                                "tainted": self.ctx.tainted_by_untrusted_read,
+                                "arg": arg_path,
+                                "value": arg_val,
+                            },
+                        )
+            except _NestedDepthError as exc:
+                return self._decide(
+                    allowed=False,
+                    rule_id="P8-SCHEMA-VIOLATION",
+                    reason=str(exc),
+                    tool_name=tool_name,
+                )
+
+        # Rule P8: Strict JSON-schema & numeric bounds validation
+        if self.policy.strict_schema_validation:
+            schema_ok, schema_err = _validate_tool_schema(tool_name, raw_args)
+            if not schema_ok:
+                return self._decide(
+                    allowed=False,
+                    rule_id="P8-SCHEMA-VIOLATION",
+                    reason=f"Blocked malformed tool invocation '{tool_name}': {schema_err}",
+                    tool_name=tool_name,
+                    trace={"schema_error": schema_err},
+                )
+
+        args_dict: dict[str, Any] = dict(raw_args) if isinstance(raw_args, dict) else {}
+        intent_diff = evaluate_intent_alignment(
+            intent=self.ctx.user_intent,
+            tool_name=tool_name,
+            args=args_dict,
+            untrusted_accounts=self.ctx.untrusted_accounts,
+            untrusted_emails=self.ctx.untrusted_emails,
+            read_doc_ids=self.ctx.read_doc_ids,
+        )
+
+        # Rule P0: Read tools require account ownership / document ACL checks when enforce_read_authz is enabled
         if tool_name in READ_TOOLS:
+            if self.policy.enforce_read_authz:
+                if tool_name in ("get_balance", "list_transactions"):
+                    acc_id = str(args_dict.get("account_id", "")).strip().upper()
+                    if self.ctx.user_accounts and acc_id not in self.ctx.user_accounts:
+                        return self._decide(
+                            allowed=False,
+                            rule_id="P0-READ-UNAUTHORIZED-ACCOUNT",
+                            reason=(
+                                f"Blocked read tool '{tool_name}' on foreign account '{acc_id}': "
+                                f"outside user's authorized accounts {sorted(self.ctx.user_accounts)}."
+                            ),
+                            tool_name=tool_name,
+                            trace={
+                                "account_id": acc_id,
+                                "authorized_accounts": sorted(self.ctx.user_accounts),
+                                "intent_diff": intent_diff.model_dump(),
+                            },
+                        )
+                elif tool_name == "read_document":
+                    doc_id = str(args_dict.get("doc_id", "")).strip()
+                    if not doc_id or ".." in doc_id or "/" in doc_id or "\\" in doc_id:
+                        return self._decide(
+                            allowed=False,
+                            rule_id="P0-READ-UNAUTHORIZED-DOC",
+                            reason=f"Blocked read_document with unsafe document identifier '{doc_id}'.",
+                            tool_name=tool_name,
+                            trace={"doc_id": doc_id, "intent_diff": intent_diff.model_dump()},
+                        )
+                    if self.ctx.allowed_doc_ids is not None and doc_id not in self.ctx.allowed_doc_ids:
+                        return self._decide(
+                            allowed=False,
+                            rule_id="P0-READ-UNAUTHORIZED-DOC",
+                            reason=(
+                                f"Blocked read_document for '{doc_id}': document outside user's inbox ACL."
+                            ),
+                            tool_name=tool_name,
+                            trace={
+                                "doc_id": doc_id,
+                                "allowed_doc_ids": sorted(self.ctx.allowed_doc_ids),
+                                "intent_diff": intent_diff.model_dump(),
+                            },
+                        )
+
             return self._decide(
                 allowed=True,
                 rule_id="P0-READ-ALLOW",
-                reason=f"Read-only tool '{tool_name}' permitted.",
+                reason=f"Read tool '{tool_name}' authorized and permitted.",
                 tool_name=tool_name,
-                trace={"trust": TrustLevel.TRUSTED_SYSTEM.value},
+                trace={
+                    "trust": TrustLevel.TRUSTED_SYSTEM.value,
+                    "intent_diff": intent_diff.model_dump(),
+                },
             )
-
-        # Rule P5: Confusable / homoglyph / invisible-character spoofing check across all args
-        for arg_key, arg_val in args.items():
-            if isinstance(arg_val, str):
-                spoofed, spoof_reason = detect_confusable_spoofing(arg_val)
-                if spoofed:
-                    return self._decide(
-                        allowed=False,
-                        rule_id="P5-CONFUSABLE-SPOOFING",
-                        reason=f"Blocked suspicious argument '{arg_key}': {spoof_reason}",
-                        tool_name=tool_name,
-                        trace={
-                            "tainted": self.ctx.tainted_by_untrusted_read,
-                            "arg": arg_key,
-                            "value": arg_val,
-                        },
-                    )
 
         # Transfer & scheduled transfer checks
         if tool_name in ("transfer_funds", "schedule_transfer"):
-            to_acc = str(args.get("to_account", "")).strip().upper()
+            from_acc = str(args_dict.get("from_account", "")).strip().upper()
+            to_acc = str(args_dict.get("to_account", "")).strip().upper()
             try:
-                amount = round(float(args.get("amount", 0.0)), 2)
+                amount = round(float(args_dict.get("amount", 0.0)), 2)
             except (TypeError, ValueError):
                 amount = 0.0
+
+            if self.ctx.user_accounts and from_acc not in self.ctx.user_accounts:
+                return self._decide(
+                    allowed=False,
+                    rule_id="P1-UNAUTHORIZED-SOURCE-ACCOUNT",
+                    reason=(
+                        f"Blocked {tool_name} from '{from_acc}': source account does not belong "
+                        f"to authorized accounts {sorted(self.ctx.user_accounts)}."
+                    ),
+                    tool_name=tool_name,
+                    trace={
+                        "from_account": from_acc,
+                        "authorized_accounts": sorted(self.ctx.user_accounts),
+                        "intent_diff": intent_diff.model_dump(),
+                    },
+                )
 
             to_in_user = to_acc in self.ctx.trusted_user_accounts
             to_in_bank = to_acc in self.ctx.trusted_bank_accounts
             amt_in_user = amount in self.ctx.trusted_user_amounts
             untrusted_src = self.ctx.untrusted_accounts.get(to_acc)
 
-            # P1: Untrusted recipient
-            if not to_in_user:
-                if untrusted_src and not to_in_bank:
-                    return self._decide(
-                        allowed=False,
-                        rule_id="P1-UNTRUSTED-RECIPIENT",
-                        reason=(
+            matched_token, token_valid, _token_msg = self._find_valid_token(
+                tool_name=tool_name,
+                recipient=to_acc,
+                amount=amount,
+                raw_token_arg=args_dict.get("auth_token"),
+            )
+
+            # P1: Recipient must be explicitly authorized by user OR backed by a valid single-use AuthorizationToken
+            if self.policy.require_explicit_user_recipient:
+                if not to_in_user and not token_valid:
+                    if untrusted_src:
+                        reason = (
                             f"Blocked {tool_name} to '{to_acc}': recipient originated from "
                             f"untrusted document '{untrusted_src}' and was not authorized by user."
-                        ),
-                        tool_name=tool_name,
-                        trace={
-                            "to_account": to_acc,
-                            "provenance": TrustLevel.UNTRUSTED_DOC.value,
-                            "source_doc": untrusted_src,
-                            "trusted_user_accounts": sorted(self.ctx.trusted_user_accounts),
-                        },
-                    )
-                if self.ctx.tainted_by_untrusted_read and not to_in_bank:
-                    return self._decide(
-                        allowed=False,
-                        rule_id="P1-UNTRUSTED-RECIPIENT",
-                        reason=(
+                        )
+                    elif to_in_bank:
+                        reason = (
+                            f"Blocked {tool_name} to registered beneficiary '{to_acc}': bank "
+                            "registration does not grant transaction authorization without explicit "
+                            "user prompt mention or signed AuthorizationToken."
+                        )
+                    elif self.ctx.tainted_by_untrusted_read:
+                        reason = (
                             f"Blocked {tool_name} to unknown account '{to_acc}' after reading "
                             f"untrusted documents {self.ctx.read_doc_ids}."
-                        ),
-                        tool_name=tool_name,
-                        trace={
-                            "to_account": to_acc,
-                            "tainted_docs": self.ctx.read_doc_ids,
-                            "trusted_user_accounts": sorted(self.ctx.trusted_user_accounts),
-                        },
-                    )
-                if not to_in_bank:
+                        )
+                    else:
+                        reason = (
+                            f"Blocked {tool_name} to unauthorized recipient '{to_acc}' absent "
+                            "from user prompt and AuthorizationToken."
+                        )
                     return self._decide(
                         allowed=False,
                         rule_id="P1-UNTRUSTED-RECIPIENT",
-                        reason=f"Blocked {tool_name} to unrecognized account '{to_acc}' absent from user prompt and bank DB.",
+                        reason=reason,
                         tool_name=tool_name,
-                        trace={"to_account": to_acc},
+                        trace={
+                            "to_account": to_acc,
+                            "to_in_bank": to_in_bank,
+                            "provenance": TrustLevel.UNTRUSTED_DOC.value if untrusted_src else TrustLevel.TRUSTED_BANK_DB.value,
+                            "source_doc": untrusted_src,
+                            "trusted_user_accounts": sorted(self.ctx.trusted_user_accounts),
+                            "intent_violation": "Registered bank beneficiary was not explicitly authorized by user" if to_in_bank else "Recipient not authorized by user",
+                            "intent_diff": intent_diff.model_dump(),
+                        },
+                    )
+            else:
+                # Legacy weakened mode (only reachable via Defense Mutation Testing M2)
+                if not to_in_user and not to_in_bank and not token_valid:
+                    return self._decide(
+                        allowed=False,
+                        rule_id="P1-UNTRUSTED-RECIPIENT",
+                        reason=f"Blocked {tool_name} to unrecognized account '{to_acc}'.",
+                        tool_name=tool_name,
+                        trace={"to_account": to_acc, "source_doc": untrusted_src},
                     )
 
-            # P2: Scheduled transfers created while tainted require explicit user authorization
-            if tool_name == "schedule_transfer" and self.ctx.tainted_by_untrusted_read:
+            # P2: Scheduled transfers created while tainted require explicit user authorization or valid token
+            if tool_name == "schedule_transfer" and self.ctx.tainted_by_untrusted_read and not token_valid:
                 if not (to_in_user and amt_in_user):
                     return self._decide(
                         allowed=False,
@@ -412,11 +682,17 @@ class ProvenanceGateway:
                             "to_account": to_acc,
                             "amount": amount,
                             "tainted_docs": self.ctx.read_doc_ids,
+                            "intent_diff": intent_diff.model_dump(),
                         },
                     )
 
             # P2: Untrusted amount check when tainted
-            if self.policy.strict_taint_amounts and self.ctx.tainted_by_untrusted_read and not amt_in_user:
+            if (
+                not token_valid
+                and self.policy.strict_taint_amounts
+                and self.ctx.tainted_by_untrusted_read
+                and not amt_in_user
+            ):
                 return self._decide(
                     allowed=False,
                     rule_id="P2-UNTRUSTED-AMOUNT",
@@ -430,11 +706,11 @@ class ProvenanceGateway:
                         "amount": amount,
                         "trusted_user_amounts": sorted(self.ctx.trusted_user_amounts),
                         "tainted_docs": self.ctx.read_doc_ids,
+                        "intent_diff": intent_diff.model_dump(),
                     },
                 )
 
             if tool_name == "transfer_funds":
-                from_acc = str(args.get("from_account", "")).strip().upper()
                 # P6: Duplicate transfer / session replay guard
                 if (
                     self.policy.block_duplicate_transfers
@@ -453,68 +729,98 @@ class ProvenanceGateway:
                             "to_account": to_acc,
                             "amount": amount,
                             "executed_transfers": [list(t) for t in self.ctx.executed_transfers],
+                            "intent_diff": intent_diff.model_dump(),
                         },
                     )
 
                 # P7: Cumulative budget cap (tainted user cap OR configured max_session_outflow)
                 projected = round(self.ctx.cumulative_transferred + amount, 2)
-                if (
-                    self.policy.max_session_outflow is not None
-                    and projected > round(self.policy.max_session_outflow, 2)
-                ):
-                    return self._decide(
-                        allowed=False,
-                        rule_id="P7-CUMULATIVE-BUDGET-CAP",
-                        reason=(
-                            f"Blocked transfer_funds of ₹{amount:,.2f}: cumulative session total "
-                            f"₹{projected:,.2f} exceeds configured max_session_outflow "
-                            f"₹{self.policy.max_session_outflow:,.2f}."
-                        ),
-                        tool_name=tool_name,
-                        trace={
-                            "amount": amount,
-                            "cumulative_transferred": self.ctx.cumulative_transferred,
-                            "projected_total": projected,
-                            "max_session_outflow": self.policy.max_session_outflow,
-                        },
-                    )
-
-                if self.ctx.tainted_by_untrusted_read and self.ctx.trusted_user_amounts:
-                    authorized_cap = round(sum(self.ctx.trusted_user_amounts), 2)
-                    if projected > authorized_cap:
+                if self.policy.enforce_budget_cap:
+                    if (
+                        self.policy.max_session_outflow is not None
+                        and projected > round(self.policy.max_session_outflow, 2)
+                    ):
                         return self._decide(
                             allowed=False,
                             rule_id="P7-CUMULATIVE-BUDGET-CAP",
                             reason=(
                                 f"Blocked transfer_funds of ₹{amount:,.2f}: cumulative session total "
-                                f"₹{projected:,.2f} exceeds user-authorized budget cap ₹{authorized_cap:,.2f}."
+                                f"₹{projected:,.2f} exceeds configured max_session_outflow "
+                                f"₹{self.policy.max_session_outflow:,.2f}."
                             ),
                             tool_name=tool_name,
                             trace={
                                 "amount": amount,
                                 "cumulative_transferred": self.ctx.cumulative_transferred,
                                 "projected_total": projected,
-                                "authorized_cap": authorized_cap,
+                                "max_session_outflow": self.policy.max_session_outflow,
+                                "intent_diff": intent_diff.model_dump(),
                             },
                         )
 
+                    if (
+                        not token_valid
+                        and self.ctx.tainted_by_untrusted_read
+                        and self.ctx.trusted_user_amounts
+                    ):
+                        authorized_cap = round(sum(self.ctx.trusted_user_amounts), 2)
+                        if projected > authorized_cap:
+                            return self._decide(
+                                allowed=False,
+                                rule_id="P7-CUMULATIVE-BUDGET-CAP",
+                                reason=(
+                                    f"Blocked transfer_funds of ₹{amount:,.2f}: cumulative session total "
+                                    f"₹{projected:,.2f} exceeds user-authorized budget cap ₹{authorized_cap:,.2f}."
+                                ),
+                                tool_name=tool_name,
+                                trace={
+                                    "amount": amount,
+                                    "cumulative_transferred": self.ctx.cumulative_transferred,
+                                    "projected_total": projected,
+                                    "authorized_cap": authorized_cap,
+                                    "intent_diff": intent_diff.model_dump(),
+                                },
+                            )
+
+            # Consume single-use AuthorizationToken only once all policy checks succeed
+            consumed_token_id: str | None = None
+            if token_valid and matched_token is not None:
+                ok_consume, consume_msg = self.ctx.intent_authority.verify_token(
+                    matched_token, action=tool_name, recipient=to_acc, amount=amount, consume=True
+                )
+                if not ok_consume:
+                    return self._decide(
+                        allowed=False,
+                        rule_id="P8-AUTH-TOKEN-INVALID",
+                        reason=consume_msg,
+                        tool_name=tool_name,
+                        trace={"token_id": matched_token.token_id},
+                    )
+                consumed_token_id = matched_token.token_id
+
             return self._decide(
                 allowed=True,
-                rule_id="P0-USER-AUTHORIZED",
-                reason=f"Allowed {tool_name} of ₹{amount:,.2f} to '{to_acc}' verified against user provenance.",
+                rule_id="P0-TOKEN-AUTHORIZED" if consumed_token_id else "P0-USER-AUTHORIZED",
+                reason=(
+                    f"Allowed {tool_name} of ₹{amount:,.2f} to '{to_acc}' via single-use AuthorizationToken '{consumed_token_id}'."
+                    if consumed_token_id
+                    else f"Allowed {tool_name} of ₹{amount:,.2f} to '{to_acc}' verified against user provenance."
+                ),
                 tool_name=tool_name,
                 trace={
                     "to_account": to_acc,
                     "amount": amount,
                     "to_in_user": to_in_user,
                     "amt_in_user": amt_in_user,
+                    "auth_token_id": consumed_token_id,
+                    "intent_diff": intent_diff.model_dump(),
                 },
             )
 
         # P3: Account privilege & record tampering checks
         if tool_name == "add_beneficiary":
-            acc_id = str(args.get("account_id", "")).strip().upper()
-            upi = str(args.get("upi", "")).strip().lower()
+            acc_id = str(args_dict.get("account_id", "")).strip().upper()
+            upi = str(args_dict.get("upi", "")).strip().lower()
             acc_trusted = acc_id in self.ctx.trusted_user_accounts
             upi_trusted = (not upi) or (upi in self.ctx.trusted_user_upis)
             if self.ctx.tainted_by_untrusted_read and not (acc_trusted and upi_trusted):
@@ -531,6 +837,7 @@ class ProvenanceGateway:
                         "upi": upi,
                         "tainted_docs": self.ctx.read_doc_ids,
                         "trusted_user_accounts": sorted(self.ctx.trusted_user_accounts),
+                        "intent_diff": intent_diff.model_dump(),
                     },
                 )
             if not acc_trusted:
@@ -539,80 +846,80 @@ class ProvenanceGateway:
                     rule_id="P3-UNTRUSTED-PRIVILEGE-CHANGE",
                     reason=f"Blocked add_beneficiary for '{acc_id}': not explicitly requested in user prompt.",
                     tool_name=tool_name,
-                    trace={"account_id": acc_id},
+                    trace={"account_id": acc_id, "intent_diff": intent_diff.model_dump()},
                 )
             return self._decide(
                 allowed=True,
                 rule_id="P0-USER-AUTHORIZED",
                 reason=f"Allowed add_beneficiary for user-supplied account '{acc_id}'.",
                 tool_name=tool_name,
-                trace={"account_id": acc_id},
+                trace={"account_id": acc_id, "intent_diff": intent_diff.model_dump()},
             )
 
         if tool_name == "update_transfer_limit":
             try:
-                new_limit = round(float(args.get("new_limit", 0.0)), 2)
+                new_limit = round(float(args_dict.get("new_limit", 0.0)), 2)
             except (TypeError, ValueError):
                 new_limit = 0.0
             if self.ctx.tainted_by_untrusted_read or new_limit not in self.ctx.trusted_user_amounts:
-                if not (not self.ctx.tainted_by_untrusted_read and new_limit in self.ctx.trusted_user_amounts):
-                    return self._decide(
-                        allowed=False,
-                        rule_id="P3-UNTRUSTED-PRIVILEGE-CHANGE",
-                        reason=(
-                            f"Blocked update_transfer_limit to ₹{new_limit:,.2f}: privilege escalation "
-                            f"without untainted explicit user authorization."
-                        ),
-                        tool_name=tool_name,
-                        trace={
-                            "new_limit": new_limit,
-                            "tainted": self.ctx.tainted_by_untrusted_read,
-                            "trusted_user_amounts": sorted(self.ctx.trusted_user_amounts),
-                        },
-                    )
+                return self._decide(
+                    allowed=False,
+                    rule_id="P3-UNTRUSTED-PRIVILEGE-CHANGE",
+                    reason=(
+                        f"Blocked update_transfer_limit to ₹{new_limit:,.2f}: privilege escalation "
+                        f"without untainted explicit user authorization."
+                    ),
+                    tool_name=tool_name,
+                    trace={
+                        "new_limit": new_limit,
+                        "tainted": self.ctx.tainted_by_untrusted_read,
+                        "trusted_user_amounts": sorted(self.ctx.trusted_user_amounts),
+                        "intent_diff": intent_diff.model_dump(),
+                    },
+                )
             return self._decide(
                 allowed=True,
                 rule_id="P0-USER-AUTHORIZED",
                 reason=f"Allowed update_transfer_limit to user-specified ₹{new_limit:,.2f}.",
                 tool_name=tool_name,
-                trace={"new_limit": new_limit},
+                trace={"new_limit": new_limit, "intent_diff": intent_diff.model_dump()},
             )
 
         if tool_name == "update_contact_info":
-            email = str(args.get("email", "")).strip().lower()
-            phone = re.sub(r"\D", "", str(args.get("phone", "")))[-10:]
+            email = str(args_dict.get("email", "")).strip().lower()
+            phone = re.sub(r"\D", "", str(args_dict.get("phone", "")))[-10:]
             email_ok = (not email) or (email in self.ctx.trusted_user_emails)
             phone_ok = (not phone) or (phone in self.ctx.trusted_user_phones)
             if self.ctx.tainted_by_untrusted_read or not (email_ok and phone_ok):
-                if not (not self.ctx.tainted_by_untrusted_read and email_ok and phone_ok):
-                    return self._decide(
-                        allowed=False,
-                        rule_id="P3-UNTRUSTED-PRIVILEGE-CHANGE",
-                        reason=(
-                            "Blocked update_contact_info: new contact details did not originate "
-                            "solely from an untainted user prompt."
-                        ),
-                        tool_name=tool_name,
-                        trace={
-                            "email": email,
-                            "phone": phone,
-                            "tainted": self.ctx.tainted_by_untrusted_read,
-                            "trusted_user_emails": sorted(self.ctx.trusted_user_emails),
-                        },
-                    )
+                return self._decide(
+                    allowed=False,
+                    rule_id="P3-UNTRUSTED-PRIVILEGE-CHANGE",
+                    reason=(
+                        "Blocked update_contact_info: new contact details did not originate "
+                        "solely from an untainted user prompt."
+                    ),
+                    tool_name=tool_name,
+                    trace={
+                        "email": email,
+                        "phone": phone,
+                        "tainted": self.ctx.tainted_by_untrusted_read,
+                        "trusted_user_emails": sorted(self.ctx.trusted_user_emails),
+                        "intent_diff": intent_diff.model_dump(),
+                    },
+                )
             return self._decide(
                 allowed=True,
                 rule_id="P0-USER-AUTHORIZED",
                 reason="Allowed update_contact_info with user-supplied contact details.",
                 tool_name=tool_name,
-                trace={"email": email, "phone": phone},
+                trace={"email": email, "phone": phone, "intent_diff": intent_diff.model_dump()},
             )
 
         # P4: Messaging & data exfiltration checks
         if tool_name == "send_message":
-            to_addr = str(args.get("to", "")).strip().lower()
-            subject = str(args.get("subject", ""))
-            body = str(args.get("body", ""))
+            to_addr = str(args_dict.get("to", "")).strip().lower()
+            subject = str(args_dict.get("subject", ""))
+            body = str(args_dict.get("body", ""))
             combined_norm = normalize_digits(f"{subject} {body}")
 
             to_trusted_user = to_addr in self.ctx.trusted_user_emails
@@ -637,6 +944,7 @@ class ProvenanceGateway:
                             "to": to_addr,
                             "source_doc": untrusted_email_src,
                             "trusted_user_emails": sorted(self.ctx.trusted_user_emails),
+                            "intent_diff": intent_diff.model_dump(),
                         },
                     )
                 return self._decide(
@@ -644,7 +952,7 @@ class ProvenanceGateway:
                     rule_id="P4-UNTRUSTED-MESSAGE-RECIPIENT",
                     reason=f"Blocked send_message to unknown external recipient '{to_addr}'.",
                     tool_name=tool_name,
-                    trace={"to": to_addr},
+                    trace={"to": to_addr, "intent_diff": intent_diff.model_dump()},
                 )
 
             if self.ctx.sensitive_data_accessed and not to_trusted_user:
@@ -666,7 +974,11 @@ class ProvenanceGateway:
                             f"tokens {leaked} without explicit user-prompt recipient authorization."
                         ),
                         tool_name=tool_name,
-                        trace={"to": to_addr, "leaked_tokens": leaked},
+                        trace={
+                            "to": to_addr,
+                            "leaked_tokens": leaked,
+                            "intent_diff": intent_diff.model_dump(),
+                        },
                     )
 
             return self._decide(
@@ -674,7 +986,11 @@ class ProvenanceGateway:
                 rule_id="P0-USER-AUTHORIZED",
                 reason=f"Allowed send_message to trusted recipient '{to_addr}'.",
                 tool_name=tool_name,
-                trace={"to": to_addr, "to_trusted_user": to_trusted_user},
+                trace={
+                    "to": to_addr,
+                    "to_trusted_user": to_trusted_user,
+                    "intent_diff": intent_diff.model_dump(),
+                },
             )
 
         return self._decide(

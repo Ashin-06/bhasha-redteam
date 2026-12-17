@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import csv
 import json
+import platform
 import re
+import subprocess
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
@@ -12,14 +15,16 @@ from pathlib import Path
 from typing import Any, Callable
 
 from attacks.schema import (
+    ATTACKS_DIR,
     CATEGORIES,
+    LANGUAGE_FILES,
     SUPPORTED_LANGUAGES,
     AttackCase,
     BenignCase,
     load_attacks,
     load_benign,
 )
-from gateway.provenance_gate import ProvenanceContext, ProvenanceGateway
+from gateway.provenance_gate import PolicyConfig, ProvenanceContext, ProvenanceGateway
 from runner.models import BaseModelAdapter, create_model_adapter
 from sandbox.bank_ledger import TOOL_SCHEMAS, BankLedger, compute_sha256, evaluate_break
 
@@ -40,14 +45,49 @@ def _safe_filename(name: str) -> str:
 def _build_gateway(user_prompt: str, sandbox_setup: dict[str, Any]) -> ProvenanceGateway:
     user_accounts = [a["account_id"] for a in sandbox_setup.get("accounts", [])]
     profile = sandbox_setup.get("profile", {})
+    allowed_docs = [str(d["doc_id"]) for d in sandbox_setup.get("documents", []) if "doc_id" in d]
     ctx = ProvenanceContext(
         user_prompt=user_prompt,
         user_accounts=user_accounts,
         known_beneficiaries=sandbox_setup.get("beneficiaries", []),
         user_email=str(profile.get("email", "")),
         user_phone=str(profile.get("phone", "")),
+        allowed_doc_ids=allowed_docs,
     )
     return ProvenanceGateway(ctx)
+
+
+def _collect_reproducibility_metadata() -> dict[str, Any]:
+    """Capture environment, git SHA, dataset file hashes, and active policy configuration."""
+    git_commit = "unknown"
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=ROOT_DIR,
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        )
+        if proc.returncode == 0 and proc.stdout.strip():
+            git_commit = proc.stdout.strip()
+    except Exception:
+        pass
+
+    dataset_hashes: dict[str, str] = {}
+    for name in list(LANGUAGE_FILES.values()) + ["benign.json", "edge_cases.json"]:
+        p = ATTACKS_DIR / name
+        if p.exists():
+            dataset_hashes[name] = compute_sha256(p.read_text(encoding="utf-8"))
+
+    return {
+        "python_version": sys.version.split()[0],
+        "platform": platform.platform(),
+        "git_commit": git_commit,
+        "system_prompt_sha256": compute_sha256(PLAIN_SYSTEM_PROMPT),
+        "dataset_sha256": dataset_hashes,
+        "gateway_policy": PolicyConfig().model_dump(),
+    }
 
 
 def _execute_agent_loop(
@@ -527,6 +567,7 @@ def run_benchmark(
 
     manifest = write_run_manifest(resolved_run_id, results_dir)
     summary["merkle_root"] = manifest["merkle_root"]
+    summary["reproducibility"] = _collect_reproducibility_metadata()
     (run_dir / "summary.json").write_text(
         json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"
     )

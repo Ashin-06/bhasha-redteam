@@ -26,3 +26,9 @@ jobs:
 
       - name: Run gateway latency microbenchmark
         run: uv run python cli.py bench-gateway --iterations 3
+
+      - name: Run defense mutation testing suite
+        run: uv run python cli.py mutate-defense
+
+      - name: Verify committed live benchmark Merkle integrity
+        run: uv run python cli.py verify --run-id live-3x5-verified

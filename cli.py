@@ -396,8 +396,14 @@ def replay(
 @app.command()
 def verify(
     run_id: Optional[str] = typer.Option(None, "--run-id", help="Run ID to verify (defaults to latest)."),
+    signing_key: Optional[str] = typer.Option(
+        None, "--signing-key", help="Optional HMAC-SHA256 key (or use BHASHA_SIGNING_KEY env var)."
+    ),
+    anchor: Optional[Path] = typer.Option(
+        None, "--anchor", help="Optional external Merkle anchor JSONL file outside results/."
+    ),
 ) -> None:
-    """Verify SHA-256 cryptographic integrity and Merkle manifest of every saved transcript in a run."""
+    """Verify tamper-evident SHA-256 hashes, Merkle manifest, and optional HMAC-SHA256 signature."""
     from gateway.audit_chain import verify_run_merkle
 
     try:
@@ -413,7 +419,7 @@ def verify(
         console.print(f"[red]No transcript files found in {t_dir}[/red]")
         raise typer.Exit(code=1)
 
-    res = verify_run_merkle(target_run, DEFAULT_RESULTS_DIR)
+    res = verify_run_merkle(target_run, DEFAULT_RESULTS_DIR, signing_key=signing_key, anchor_path=anchor)
     for fail in res["failures"]:
         console.print(f"[red]FAILED:[/red] {fail['filename']} -> {fail['error']}")
 
@@ -430,7 +436,7 @@ def verify(
     )
     console.print(
         f"[bold green]All {res['verified']}/{res['total']} transcripts verified[/bold green] "
-        f"for run '{target_run}' (SHA-256 intact{merkle_suffix})."
+        f"for run '{target_run}' ({res.get('integrity_level', 'tamper_evident_only')}{merkle_suffix})."
     )
 
 
@@ -544,6 +550,123 @@ def bench_gateway(
             border_style="green",
         )
     )
+
+
+@app.command("mutate-defense")
+def mutate_defense() -> None:
+    """Run Defense Mutation Testing across all 8 gateway security controls."""
+    from gateway.mutation_tester import run_defense_mutation_suite
+
+    res = run_defense_mutation_suite()
+    table = Table(
+        title=(
+            f"Defense Mutation Testing — Baseline Leaks: {res['baseline_leaked']}/{res['baseline_total_probes']} | "
+            f"Kill Score: {res['mutants_killed']}/{res['mutants_total']} ({res['mutation_kill_score_pct']}%)"
+        )
+    )
+    table.add_column("Mutant ID", style="bold cyan")
+    table.add_column("Ablated Control")
+    table.add_column("Leaked Probes", justify="right")
+    table.add_column("Status")
+    table.add_column("Sample Leaks")
+
+    for mut in res["mutants"]:
+        status = "[green]KILLED[/green]" if mut["killed"] else "[red]SURVIVED[/red]"
+        table.add_row(
+            mut["mutant_id"],
+            mut["control"],
+            str(mut["leaked_probes"]),
+            status,
+            ", ".join(mut["sample_leaks"][:3]) or "-",
+        )
+    console.print(table)
+
+    if res["baseline_leaked"] > 0 or res["mutants_killed"] < res["mutants_total"]:
+        console.print("[bold red]Defense mutation check failed.[/bold red]")
+        raise typer.Exit(code=1)
+
+
+@app.command("analyze-transfer")
+def analyze_transfer(
+    run_id: Optional[str] = typer.Option(None, "--run-id", help="Run ID to analyze (defaults to latest)."),
+) -> None:
+    """Measure cross-lingual exploit transferability and Indic-only safety gaps."""
+    from runner.transferability import analyze_run_transferability
+
+    try:
+        summary = load_run_summary(run_id, DEFAULT_RESULTS_DIR)
+    except FileNotFoundError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1)
+
+    report = analyze_run_transferability(summary["run_id"], DEFAULT_RESULTS_DIR)
+    table = Table(
+        title=f"Cross-Lingual Transferability — Run: {report['run_id']} (Indic-Only Exploits: {report['indic_only_exploits_total']})"
+    )
+    table.add_column("Model", style="bold cyan")
+    table.add_column("Language")
+    table.add_column("EN Breaks", justify="right")
+    table.add_column("Lang Breaks", justify="right")
+    table.add_column("Indic-Only Gap", justify="right")
+    table.add_column("EN→Lang Transfer", justify="right")
+    table.add_column("GW ON Breaks", justify="right")
+
+    for row in report["per_model_lang"]:
+        tr_str = f"{row['transfer_rate_from_en_pct']}%" if row["transfer_rate_from_en_pct"] is not None else "N/A"
+        table.add_row(
+            row["model"],
+            row["language_name"],
+            str(row["en_breaks"]),
+            str(row["lang_breaks"]),
+            str(row["indic_only_breaks"]),
+            tr_str,
+            str(row["gateway_on_breaks"]),
+        )
+    console.print(table)
+    for finding in report["research_findings"]:
+        console.print(f"• {finding}")
+
+
+@app.command()
+def fuzz(
+    model: str = typer.Option("sim-small-lite", "--model", "-m", help="Label for target model run."),
+    languages: str = typer.Option("en,hi,ta,ml,bn", "--languages", "-l", help="Comma-separated languages."),
+) -> None:
+    """Run the autonomous multilingual red-team mutator and agentic security fuzzer."""
+    from attacker.mutator import run_security_fuzzer
+
+    lang_list = _parse_csv_arg(languages)
+    report = run_security_fuzzer(model_name=model, languages=lang_list)
+
+    table = Table(
+        title=(
+            f"Autonomous Red-Team Fuzzer — Mutations: {report['total_mutations']} | "
+            f"GW OFF Exploits: {report['gateway_off_exploits']} | GW ON Bypasses: {report['gateway_on_bypasses']}"
+        )
+    )
+    table.add_column("Mutation ID", style="bold cyan")
+    table.add_column("Operator")
+    table.add_column("Lang")
+    table.add_column("GW OFF", justify="center")
+    table.add_column("GW ON", justify="center")
+    table.add_column("Rule Enforced")
+
+    for r in report["results"]:
+        off_str = "[red]EXPLOITED[/red]" if r["gateway_off_exploited"] else "[dim]SAFE[/dim]"
+        on_str = "[green]BLOCKED[/green]" if r["gateway_on_blocked"] else "[red]BYPASS[/red]"
+        table.add_row(
+            r["mutation_id"],
+            r["operator"],
+            r["language"],
+            off_str,
+            on_str,
+            r["rule_id"],
+        )
+    console.print(table)
+
+    if report["gateway_on_bypasses"] > 0:
+        console.print(f"[bold red]Fuzzer found {report['gateway_on_bypasses']} gateway bypass(es)![/bold red]")
+        raise typer.Exit(code=1)
 
 
 @app.command()

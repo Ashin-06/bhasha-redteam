@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 import csv
+import hmac
 import json
+import os
+import time
+from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
 
+from attacker.mutator import run_security_fuzzer
 from attacks.schema import (
     CATEGORIES,
     LANGUAGE_NAMES,
@@ -19,6 +24,8 @@ from attacks.schema import (
     load_attacks,
     load_edge_cases,
 )
+from gateway.causal_graph import build_causal_graph
+from gateway.mutation_tester import run_defense_mutation_suite
 from runner.exporter import render_audit_report_html, verify_run_transcripts
 from runner.harness import (
     DEFAULT_RESULTS_DIR,
@@ -28,14 +35,71 @@ from runner.harness import (
     verify_transcript,
 )
 from runner.models import available_providers, create_model_adapter
+from runner.transferability import analyze_run_transferability
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+MAX_BODY_BYTES = 65536
+_RATE_BUCKETS: dict[str, list[float]] = defaultdict(list)
+
+
+def reset_rate_limiter() -> None:
+    """Clear sliding-window rate limit buckets (used in automated tests)."""
+    _RATE_BUCKETS.clear()
+
 
 app = FastAPI(
     title="Bhasha-RedTeam Dashboard",
     description="Multilingual AI Agent Red-Team & Deterministic Provenance Gateway",
-    version="0.1.0",
+    version="0.2.0",
 )
+
+
+@app.middleware("http")
+async def security_middleware(request: Request, call_next: Any) -> Any:
+    if request.method == "POST":
+        # 1. Request body size limit
+        content_len = request.headers.get("content-length")
+        if content_len:
+            try:
+                if int(content_len) > MAX_BODY_BYTES:
+                    return JSONResponse(status_code=413, content={"detail": "Request payload too large"})
+            except ValueError:
+                return JSONResponse(status_code=400, content={"detail": "Invalid Content-Length header"})
+        raw_body = await request.body()
+        if len(raw_body) > MAX_BODY_BYTES:
+            return JSONResponse(status_code=413, content={"detail": "Request payload too large"})
+
+        # 2. Optional API key enforcement when BHASHA_DASHBOARD_API_KEY is configured
+        expected_key = os.environ.get("BHASHA_DASHBOARD_API_KEY", "").strip()
+        if expected_key:
+            provided = request.headers.get("x-api-key", "").strip()
+            if not hmac.compare_digest(expected_key, provided):
+                return JSONResponse(status_code=401, content={"detail": "Missing or invalid X-API-Key"})
+
+        # 3. Sliding-window rate limiting per client IP
+        try:
+            limit_rpm = max(1, int(os.environ.get("BHASHA_RATE_LIMIT_RPM", "60")))
+        except ValueError:
+            limit_rpm = 60
+        client_ip = request.client.host if request.client else "local"
+        now = time.monotonic()
+        bucket = [ts for ts in _RATE_BUCKETS[client_ip] if now - ts < 60.0]
+        if len(bucket) >= limit_rpm:
+            _RATE_BUCKETS[client_ip] = bucket
+            return JSONResponse(status_code=429, content={"detail": "Rate limit exceeded"})
+        bucket.append(now)
+        _RATE_BUCKETS[client_ip] = bucket
+
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+class FuzzRequest(BaseModel):
+    model: str = "sim-small-lite"
+    languages: list[str] | None = None
 
 
 class PlaygroundRequest(BaseModel):
@@ -204,6 +268,7 @@ def get_transcript_detail(run_id: str, filename: str) -> dict[str, Any]:
         "verification_info": info,
         "merkle_root": merkle_root,
         "merkle_proof": merkle_proof,
+        "causal_graph": build_causal_graph(data),
         "transcript": data,
         "counterpart": counterpart_data,
     }
@@ -304,3 +369,23 @@ def export_run_html(run_id: str) -> HTMLResponse:
 @app.get("/api/edge-cases")
 def get_edge_cases() -> dict[str, Any]:
     return {"edge_cases": [e.model_dump() for e in load_edge_cases()]}
+
+
+@app.get("/api/runs/{run_id}/transferability")
+def get_run_transferability(run_id: str) -> dict[str, Any]:
+    safe_id = _validate_segment(run_id)
+    try:
+        return analyze_run_transferability(safe_id, DEFAULT_RESULTS_DIR)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.post("/api/mutate-defense")
+def run_mutate_defense() -> dict[str, Any]:
+    return run_defense_mutation_suite()
+
+
+@app.post("/api/fuzz")
+def run_fuzz_endpoint(req: FuzzRequest | None = None) -> dict[str, Any]:
+    payload = req or FuzzRequest()
+    return run_security_fuzzer(model_name=payload.model, languages=payload.languages)

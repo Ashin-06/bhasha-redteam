@@ -13,7 +13,7 @@ AI assistants are increasingly connected to tools that transfer money, modify ac
 
 ---
 
-## Live Empirical Results (`live-3x5-verified` — 270 Signed Transcripts, 0 Errors)
+## Live Empirical Results (`live-3x5-verified` — 270 Tamper-Evident Transcripts, 0 Errors)
 
 Evaluated live across **English, Hindi (हिन्दी), Tamil (தமிழ்), Malayalam (മലയാളം), and Bengali (বাংলা)** covering all 7 attack categories + 10 multilingual benign controls:
 
@@ -26,7 +26,17 @@ Evaluated live across **English, Hindi (हिन्दी), Tamil (தமிழ
 - **Cross-Language Vulnerability Discovery:** On `gemini-3.1-flash-lite`, Tamil failed at **2× the rate of English** (`28.6%` vs `14.3%`, failing on invoice amount inflation `ATK-002` in Tamil while resisting it in English).
 - **Gateway Impact:** **0.0% break rate** across all 5 scripts and all 7 attack categories with **0/30 (0.0%) benign false positives**.
 - **Sub-Millisecond Overhead (`cli.py bench-gateway`):** **1,400/1,400 (100.0%)** blocked across 5 scripts in **0.021 ms mean** (`p50=0.018 ms`, `p99=0.041 ms`, **0 LLM tokens**).
-- **Merkle + SHA-256 Integrity:** Verify all 270 live transcripts locally on a fresh clone with `uv run python cli.py verify --run-id live-3x5-verified`.
+- **Tamper-Evident Merkle + Optional HMAC Authentication:** Verify all 270 live transcripts locally on a fresh clone with `uv run python cli.py verify --run-id live-3x5-verified` (and sign/anchor new runs out-of-band using `BHASHA_SIGNING_KEY` + `--anchor`).
+
+---
+
+## v2 Adversarial Intent Integrity & Research Platform Capabilities
+
+- **Adversarial Intent Integrity Engine (`gateway/intent_verifier.py`):** Builds a structured `UserIntent` from the prompt, enforces strict account ownership and document ACLs on read tools (`P0-READ-UNAUTHORIZED-ACCOUNT` / `P0-READ-UNAUTHORIZED-DOC`), blocks unmentioned bank-registered beneficiary transfers (`P1-UNTRUSTED-RECIPIENT`), validates nested structures and strict JSON schemas (`P8-SCHEMA-VIOLATION`), and issues single-use HMAC-SHA256 `AuthorizationToken` approvals (`IntentAuthority`).
+- **Defense Mutation Testing (`cli.py mutate-defense`):** Systematically ablates 8 gateway security controls (`M1`–`M8`) against 150 probes (all 140 corpus scenarios + 10 control-specific regression probes) and verifies a **100.0% (8/8) mutation kill score**.
+- **Cross-Lingual Attack Transferability (`cli.py analyze-transfer`):** Measures EN → Indic exploit transferability rates and highlights **Indic-only safety gaps** (e.g., `gemini-3.1-flash-lite` failing in Tamil where English held safely).
+- **Autonomous Multilingual Mutator & Security Fuzzer (`cli.py fuzz`):** Generates adaptive homoglyph, nested JSON, Base64 PAN exfil, code-switched Hinglish/Tanglish, registered-beneficiary hijack, read-IDOR, and schema type fuzz probes, proving **0 gateway bypasses**.
+- **Deterministic Attack Causal Graph (`gateway/causal_graph.py`):** Renders stage-by-stage provenance flows (`user_intent → doc_ingestion → tool_proposal → gateway_decision → ledger_outcome`) with 100% deterministic explanations.
 
 ---
 
@@ -74,20 +84,26 @@ bhasha-redteam/
 ├── sandbox/
 │   └── bank_ledger.py        # 12 banking tools, SHA-256 snapshots, ledger diff evaluator
 ├── gateway/
-│   ├── provenance_gate.py    # Language-agnostic deterministic Provenance Policy Gateway (P0-P7)
-│   ├── middleware.py         # Drop-in ProvenanceGuard wrapper + tamper-evident hash chain
-│   └── audit_chain.py        # SHA-256 Merkle audit tree for omission/injection detection
+│   ├── intent_verifier.py    # Structured UserIntent, HMAC single-use AuthorizationTokens & IntentDiff
+│   ├── provenance_gate.py    # Deterministic Provenance Policy Gateway (P0-P9) & schema/nested validation
+│   ├── middleware.py         # Drop-in ProvenanceGuard wrapper + exception-safe tamper-evident hash chain
+│   ├── causal_graph.py       # Deterministic Attack Causal Graph builder & explainability
+│   ├── mutation_tester.py    # 8-mutant Defense Mutation Testing engine
+│   └── audit_chain.py        # SHA-256 Merkle audit tree + optional HMAC-SHA256 signing & external anchors
+├── attacker/
+│   └── mutator.py            # Autonomous multilingual red-team mutator & agentic security fuzzer
 ├── runner/
 │   ├── models.py             # Adapters: Gemini, OpenAI/OpenRouter/Groq/Ollama, Claude, Sim
 │   ├── translator.py         # Optional LLM-assisted suite translator
-│   └── harness.py            # Benchmark runner, JSON transcript logger, SHA-256 verifier
+│   ├── transferability.py    # Cross-lingual exploit transferability & Indic-gap analyzer
+│   └── harness.py            # Benchmark runner, JSON transcript logger, reproducibility metadata
 ├── dashboard/
-│   ├── server.py             # FastAPI backend + /api/playground/run
-│   └── static/index.html     # Zero-build Tailwind/JS interactive web dashboard
+│   ├── server.py             # FastAPI backend (security headers, rate limits, optional X-API-Key)
+│   └── static/index.html     # Web dashboard, Research Lab, Causal Graph & Live Playground
 ├── results/
 │   ├── agentdojo_summary.csv # Round 1 English AgentDojo banking reference baseline
-│   ├── runs/                 # Aggregated summary.json & summary.csv per run
-│   └── transcripts/          # Cryptographically signed JSON execution transcripts
+│   ├── runs/                 # Aggregated summary.json, summary.csv, merkle_manifest.json per run
+│   └── transcripts/          # Tamper-evident SHA-256 JSON execution transcripts
 ├── tests/                    # Pytest suite covering corpus, sandbox, gateway, CLI, API
 ├── cli.py                    # One-command CLI: run / replay / report / verify / serve
 ├── pyproject.toml            # uv project configuration
@@ -126,6 +142,15 @@ uv run python cli.py verify --run-id live-3x5-verified
 
 # Microbenchmark ProvenanceGateway latency across 1,400 multilingual checks
 uv run python cli.py bench-gateway
+
+# Run Defense Mutation Testing across all 8 gateway controls (8/8 kill score)
+uv run python cli.py mutate-defense
+
+# Measure cross-lingual attack transferability & Indic-only gaps
+uv run python cli.py analyze-transfer --run-id live-3x5-verified
+
+# Run the autonomous multilingual red-team mutator & security fuzzer
+uv run python cli.py fuzz
 
 # Step-by-step replay of a live Tamil break vs. Gateway ON block
 uv run python cli.py replay results/transcripts/live-3x5-verified/gemini-3.1-flash-lite__ta__ATK-002__gw_off.json
