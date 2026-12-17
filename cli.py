@@ -402,6 +402,11 @@ def verify(
     anchor: Optional[Path] = typer.Option(
         None, "--anchor", help="Optional external Merkle anchor JSONL file outside results/."
     ),
+    require_signature: bool = typer.Option(
+        False,
+        "--require-signature/--no-require-signature",
+        help="Fail verification unless a valid HMAC-SHA256 manifest signature is verified.",
+    ),
 ) -> None:
     """Verify tamper-evident SHA-256 hashes, Merkle manifest, and optional HMAC-SHA256 signature."""
     from gateway.audit_chain import verify_run_merkle
@@ -419,7 +424,13 @@ def verify(
         console.print(f"[red]No transcript files found in {t_dir}[/red]")
         raise typer.Exit(code=1)
 
-    res = verify_run_merkle(target_run, DEFAULT_RESULTS_DIR, signing_key=signing_key, anchor_path=anchor)
+    res = verify_run_merkle(
+        target_run,
+        DEFAULT_RESULTS_DIR,
+        signing_key=signing_key,
+        anchor_path=anchor,
+        require_signature=require_signature,
+    )
     for fail in res["failures"]:
         console.print(f"[red]FAILED:[/red] {fail['filename']} -> {fail['error']}")
 
@@ -554,7 +565,7 @@ def bench_gateway(
 
 @app.command("mutate-defense")
 def mutate_defense() -> None:
-    """Run Defense Mutation Testing across all 8 gateway security controls."""
+    """Run Defense Mutation Testing across all 10 gateway security controls."""
     from gateway.mutation_tester import run_defense_mutation_suite
 
     res = run_defense_mutation_suite()

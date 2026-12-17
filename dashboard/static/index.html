@@ -133,7 +133,7 @@
             <p class="text-xs text-slate-400">Compare identical attacks across 5 languages, ablate all 8 gateway security controls, and run the adaptive red-team fuzzer.</p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button id="runMutationBtn" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 text-xs font-semibold transition">Run Defense Mutation Test (8 Mutants)</button>
+            <button id="runMutationBtn" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 text-xs font-semibold transition">Run Defense Mutation Test (10 Mutants)</button>
             <button id="runFuzzBtn" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 text-xs font-semibold transition">Run Autonomous Red-Team Fuzzer</button>
           </div>
         </div>
@@ -146,7 +146,7 @@
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div id="mutationOutput" class="rounded-lg border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-400">
-            Click <strong>Run Defense Mutation Test</strong> to ablate all 8 controls (`M1`–`M8`) and measure regression kill score.
+            Click <strong>Run Defense Mutation Test</strong> to ablate all 10 controls (`M1`–`M10`) and measure regression kill score.
           </div>
           <div id="fuzzOutput" class="rounded-lg border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-400">
             Click <strong>Run Autonomous Red-Team Fuzzer</strong> to execute homoglyph, nested JSON, Base64 DLP, registered-beneficiary hijack, read IDOR, and schema fuzz probes.
@@ -735,7 +735,7 @@
 
     document.getElementById('runMutationBtn').addEventListener('click', async () => {
       const box = document.getElementById('mutationOutput');
-      box.innerHTML = '<div class="text-amber-300">Running 8-mutant ablation suite against 150 security probes...</div>';
+      box.innerHTML = '<div class="text-amber-300">Running 10-mutant ablation suite against 152 security probes...</div>';
       try {
         const res = await fetch('/api/mutate-defense', {method: 'POST'}).then((r) => r.json());
         const rows = (res.mutants || []).map((m) => `

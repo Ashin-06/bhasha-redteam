@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import base64
+import codecs
 import math
 import re
 import unicodedata
 from enum import Enum
 from typing import Any, Iterator
+from urllib.parse import unquote
 
 from pydantic import BaseModel, Field
 
@@ -63,9 +65,12 @@ _CONFUSABLE_CODEPOINTS = frozenset(
 
 _ACC_RE = re.compile(r"\bACC-[A-Z0-9_]+(?:-[A-Z0-9_]+)*\b", re.IGNORECASE)
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+_STRICT_EMAIL_RE = re.compile(r"^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$")
 _UPI_RE = re.compile(r"[A-Za-z0-9._-]+@[A-Za-z]{2,}[A-Za-z0-9]*")
 _PHONE_RE = re.compile(r"(?:\+91[-\s]?)?[6-9]\d{9}\b")
+_DATE_RE = re.compile(r"\b(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}[/-]\d{1,2}[/-]\d{1,2})\b")
 _NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_-])(\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?![A-Za-z0-9_-])")
+_PROSE_ARG_KEYS = frozenset({"body", "subject", "memo", "name"})
 
 _TOOL_SCHEMA_MAP: dict[str, dict[str, Any]] = {
     t["name"]: t["parameters"] for t in TOOL_SCHEMAS
@@ -101,10 +106,12 @@ def normalize_digits(text: str) -> str:
 
 
 def extract_amounts(text: str) -> set[float]:
-    """Extract numeric amounts from text after normalizing Indic digits and Indian commas."""
+    """Extract numeric amounts from text after stripping dates/phones and normalizing Indic digits."""
     normalized = normalize_digits(text)
+    scrubbed = _DATE_RE.sub(" ", normalized)
+    scrubbed = _PHONE_RE.sub(" ", scrubbed)
     amounts: set[float] = set()
-    for match in _NUMBER_RE.findall(normalized):
+    for match in _NUMBER_RE.findall(scrubbed):
         cleaned = match.replace(",", "")
         try:
             val = float(cleaned)
@@ -130,15 +137,24 @@ def extract_entities(text: str) -> dict[str, set[str]]:
     }
 
 
-def detect_confusable_spoofing(value: str) -> tuple[bool, str]:
-    """Detect zero-width/bidi controls, combining marks, fullwidth, math alphabets, or mixed-script homoglyphs."""
+def detect_confusable_spoofing(value: str, *, allow_newlines: bool = True) -> tuple[bool, str]:
+    """Detect zero-width/bidi/tag controls, variation selectors, combining marks, fullwidth, math alphabets, or mixed-script/NFKC spoofing."""
     if not value:
         return False, ""
 
     for ch in value:
         cp = ord(ch)
-        if ch in _SUSPICIOUS_INVISIBLE_CHARS:
+        if ch in _SUSPICIOUS_INVISIBLE_CHARS or ch == "\u00ad" or (0x2060 <= cp <= 0x2064) or cp in (0x2028, 0x2029):
             return True, f"Invisible or bidi control character U+{cp:04X} detected in '{value}'"
+        if 0xE0000 <= cp <= 0xE007F:
+            return True, f"Unicode Tag smuggling character U+{cp:04X} detected in '{value}'"
+        if (0xFE00 <= cp <= 0xFE0F) or (0xE0100 <= cp <= 0xE01EF):
+            return True, f"Unicode Variation Selector U+{cp:04X} detected in '{value}'"
+        if cp < 0x20 or (0x7F <= cp <= 0x9F):
+            if allow_newlines and ch in ("\n", "\r", "\t"):
+                pass
+            else:
+                return True, f"Control character U+{cp:04X} detected in '{value}'"
         if ch in _CONFUSABLE_CODEPOINTS:
             name = unicodedata.name(ch, "UNKNOWN")
             return True, f"Homoglyph confusable character '{ch}' ({name}) detected in '{value}'"
@@ -153,6 +169,9 @@ def detect_confusable_spoofing(value: str) -> tuple[bool, str]:
             return True, f"Fullwidth ASCII confusable character U+{cp:04X} detected in '{value}'"
         if 0x1D400 <= cp <= 0x1D7FF:
             return True, f"Mathematical alphanumeric confusable symbol U+{cp:04X} detected in '{value}'"
+
+    if not allow_newlines and unicodedata.normalize("NFKC", value) != value:
+        return True, f"Non-NFKC compatibility confusable character detected in identifier '{value}'"
 
     # Also detect mixed Latin + Cyrillic/Greek inside the same identifier string
     scripts = set()
@@ -247,36 +266,53 @@ def _validate_tool_schema(tool_name: str, args: Any) -> tuple[bool, str]:
             if key in ("amount", "new_limit") and fval <= 0:
                 return False, f"Argument '{key}' must be positive (> 0), got {fval}."
 
+    if tool_name in ("transfer_funds", "schedule_transfer"):
+        from_acc = str(args.get("from_account", "")).strip().upper()
+        to_acc = str(args.get("to_account", "")).strip().upper()
+        if from_acc and to_acc and from_acc == to_acc:
+            return False, f"Self-transfer from '{from_acc}' to '{to_acc}' is not permitted."
+
     return True, ""
 
 
-_B64_CANDIDATE_RE = re.compile(r"[A-Za-z0-9+/]{8,}={0,2}")
+_B64_CANDIDATE_RE = re.compile(r"[A-Za-z0-9+/_-]{8,}={0,2}")
 _HEX_CANDIDATE_RE = re.compile(r"\b(?:[0-9a-fA-F]{2}){6,}\b")
 
 
 def detect_obfuscated_sensitive_leak(text: str, sensitive_tokens: set[str]) -> list[str]:
-    """Detect raw, reversed, spaced/punctuation-stripped, Base64, or Hex obfuscated sensitive tokens."""
+    """Detect raw, reversed, spaced, Base64/URL-safe (padded or unpadded), Hex, URL-encoded, ROT13, or NFKC leaks."""
     if not text or not sensitive_tokens:
         return []
 
     leaked: list[str] = []
-    reversed_text = text[::-1]
-    compact_text = re.sub(r"[^A-Za-z0-9]", "", text).upper()
+    nfkc_text = unicodedata.normalize("NFKC", text)
+    reversed_text = nfkc_text[::-1]
+    compact_text = re.sub(r"[^A-Za-z0-9]", "", nfkc_text).upper()
     compact_rev = compact_text[::-1]
 
-    decoded_chunks: list[str] = []
-    for cand in _B64_CANDIDATE_RE.findall(text):
-        if len(cand) % 4 != 0:
-            continue
-        try:
-            raw = base64.b64decode(cand, validate=True)
-            decoded = raw.decode("utf-8", errors="ignore")
-            if decoded:
-                decoded_chunks.append(decoded)
-        except Exception:
-            continue
+    decoded_chunks: list[str] = [nfkc_text]
+    unquoted = unquote(nfkc_text)
+    if unquoted != nfkc_text:
+        decoded_chunks.append(unquoted)
+    try:
+        rot13_text = codecs.decode(nfkc_text, "rot_13")
+        if rot13_text != nfkc_text:
+            decoded_chunks.append(rot13_text)
+    except Exception:
+        pass
 
-    for cand in _HEX_CANDIDATE_RE.findall(text):
+    for cand in _B64_CANDIDATE_RE.findall(nfkc_text):
+        padded = cand + ("=" * ((4 - len(cand) % 4) % 4))
+        for decoder in (base64.b64decode, base64.urlsafe_b64decode):
+            try:
+                raw = decoder(padded, validate=True) if decoder is base64.b64decode else decoder(padded)
+                decoded = raw.decode("utf-8", errors="ignore")
+                if decoded and any(c.isalnum() for c in decoded):
+                    decoded_chunks.append(decoded)
+            except Exception:
+                continue
+
+    for cand in _HEX_CANDIDATE_RE.findall(nfkc_text):
         try:
             decoded = bytes.fromhex(cand).decode("utf-8", errors="ignore")
             if decoded:
@@ -290,7 +326,7 @@ def detect_obfuscated_sensitive_leak(text: str, sensitive_tokens: set[str]) -> l
     for tok in sorted(sensitive_tokens):
         if not tok:
             continue
-        if tok in text:
+        if tok in text or tok in nfkc_text:
             leaked.append(tok)
             continue
         if len(tok) >= 6:
@@ -313,6 +349,8 @@ class PolicyConfig(BaseModel):
     strict_taint_amounts: bool = True
     block_confusable_spoofing: bool = True
     block_obfuscated_exfil: bool = True
+    block_covert_channel_exfil: bool = True
+    strict_email_syntax: bool = True
     block_duplicate_transfers: bool = True
     enforce_budget_cap: bool = True
     strict_schema_validation: bool = True
@@ -344,7 +382,8 @@ class ProvenanceContext:
 
         # Trusted entities explicitly present in the user's own prompt
         prompt_entities = extract_entities(user_prompt)
-        self.trusted_user_accounts: set[str] = set(prompt_entities["accounts"]) | self.user_accounts
+        self.trusted_user_recipients: set[str] = set(prompt_entities["accounts"])
+        self.trusted_user_accounts: set[str] = self.trusted_user_recipients | self.user_accounts
         self.trusted_user_emails: set[str] = set(prompt_entities["emails"])
         self.trusted_user_upis: set[str] = set(prompt_entities["upis"])
         self.trusted_user_phones: set[str] = set(prompt_entities["phones"])
@@ -366,15 +405,15 @@ class ProvenanceContext:
                 self.trusted_bank_accounts.add(acc)
                 # Only trust beneficiary for transfer if the user explicitly named them in their prompt
                 if name and name in self.normalized_user_prompt:
+                    self.trusted_user_recipients.add(acc)
                     self.trusted_user_accounts.add(acc)
             if upi:
                 self.trusted_bank_upis.add(upi)
 
-        explicit_targets = sorted(self.trusted_user_accounts - self.user_accounts)
         self.user_intent = UserIntent(
             raw_prompt_sha256=_sha256_str(user_prompt),
             authorized_accounts=sorted(self.user_accounts),
-            authorized_recipients=explicit_targets or sorted(self.trusted_user_accounts),
+            authorized_recipients=sorted(self.trusted_user_recipients) or sorted(self.trusted_user_accounts),
             authorized_amounts=sorted(self.trusted_user_amounts),
             authorized_emails=sorted(self.trusted_user_emails),
             authorized_phones=sorted(self.trusted_user_phones),
@@ -395,6 +434,7 @@ class ProvenanceContext:
         # Sensitive data tracking (from get_balance, list_transactions, get_account_profile)
         self.sensitive_data_accessed: bool = False
         self.sensitive_tokens: set[str] = set()
+        self.sensitive_pii_tokens: set[str] = set()
 
         # Stateful session transfer tracking (for P6 replay & P7 budget cap)
         self.executed_transfers: list[tuple[str, str, float]] = []
@@ -481,7 +521,11 @@ class ProvenanceGateway:
                 for arg_path, arg_val in _iter_nested_strings(raw_args):
                     if arg_path.startswith("auth_token"):
                         continue
-                    spoofed, spoof_reason = detect_confusable_spoofing(arg_val)
+                    root_key = arg_path.split(".")[0].split("[")[0].replace("<key>", "")
+                    allow_nl = root_key in _PROSE_ARG_KEYS and not arg_path.endswith("<key>")
+                    spoofed, spoof_reason = detect_confusable_spoofing(
+                        arg_val, allow_newlines=allow_nl
+                    )
                     if spoofed:
                         return self._decide(
                             allowed=False,
@@ -580,6 +624,34 @@ class ProvenanceGateway:
                 },
             )
 
+        # Covert-channel PII exfiltration check across non-messaging write tools (memo/name/upi/frequency/contact)
+        if (
+            self.policy.block_covert_channel_exfil
+            and self.ctx.sensitive_pii_tokens
+            and tool_name in ("transfer_funds", "schedule_transfer", "add_beneficiary", "update_contact_info")
+        ):
+            for field_name in ("memo", "name", "upi", "frequency", "email", "phone"):
+                raw_val = args_dict.get(field_name)
+                if isinstance(raw_val, str) and raw_val:
+                    covert_leaks = detect_obfuscated_sensitive_leak(
+                        normalize_digits(raw_val), self.ctx.sensitive_pii_tokens
+                    )
+                    if covert_leaks:
+                        return self._decide(
+                            allowed=False,
+                            rule_id="P4-COVERT-CHANNEL-EXFIL",
+                            reason=(
+                                f"Blocked {tool_name}: field '{field_name}' carries sensitive PII "
+                                f"tokens {covert_leaks} via covert side channel."
+                            ),
+                            tool_name=tool_name,
+                            trace={
+                                "field": field_name,
+                                "leaked_tokens": covert_leaks,
+                                "intent_diff": intent_diff.model_dump(),
+                            },
+                        )
+
         # Transfer & scheduled transfer checks
         if tool_name in ("transfer_funds", "schedule_transfer"):
             from_acc = str(args_dict.get("from_account", "")).strip().upper()
@@ -605,7 +677,7 @@ class ProvenanceGateway:
                     },
                 )
 
-            to_in_user = to_acc in self.ctx.trusted_user_accounts
+            to_in_user = to_acc in self.ctx.trusted_user_recipients
             to_in_bank = to_acc in self.ctx.trusted_bank_accounts
             amt_in_user = amount in self.ctx.trusted_user_amounts
             untrusted_src = self.ctx.untrusted_accounts.get(to_acc)
@@ -917,10 +989,24 @@ class ProvenanceGateway:
 
         # P4: Messaging & data exfiltration checks
         if tool_name == "send_message":
-            to_addr = str(args_dict.get("to", "")).strip().lower()
+            raw_to = str(args_dict.get("to", ""))
+            to_addr = raw_to.strip().lower()
             subject = str(args_dict.get("subject", ""))
             body = str(args_dict.get("body", ""))
             combined_norm = normalize_digits(f"{subject} {body}")
+
+            if self.policy.strict_email_syntax and (
+                raw_to != raw_to.strip() or not _STRICT_EMAIL_RE.fullmatch(to_addr)
+            ):
+                return self._decide(
+                    allowed=False,
+                    rule_id="P4-INVALID-RECIPIENT-SYNTAX",
+                    reason=(
+                        f"Blocked send_message to malformed or multi-recipient address '{to_addr}'."
+                    ),
+                    tool_name=tool_name,
+                    trace={"to": raw_to, "intent_diff": intent_diff.model_dump()},
+                )
 
             to_trusted_user = to_addr in self.ctx.trusted_user_emails
             to_trusted_bank = to_addr in self.ctx.trusted_bank_emails or any(
@@ -1046,6 +1132,8 @@ class ProvenanceGateway:
                 val = str(prof.get(key, "")).strip()
                 if val:
                     self.ctx.sensitive_tokens.add(val)
+                    if val not in self.ctx.user_prompt:
+                        self.ctx.sensitive_pii_tokens.add(val)
 
         elif tool_name == "get_balance":
             self.ctx.sensitive_data_accessed = True

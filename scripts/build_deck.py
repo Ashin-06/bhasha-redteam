@@ -167,8 +167,8 @@ def _render_arch_diagram(tmp_dir: Path) -> Path:
     draw_box(1.2, 1.85, 7.6, 1.20, "DETERMINISTIC PROVENANCE POLICY GATEWAY (<0.5 ms)",
              "Indic Digit Folding (0-9)  •  P1-P4 Taint Lineage  •  P5 Homoglyph/Bidi Guard\nP6 Duplicate Replay Guard  •  P7 Cumulative Budget Cap  •  Zero LLM Calls", "#34D399", "#0F2922")
 
-    draw_box(1.2, 0.2, 7.6, 1.10, "SYNTHETIC BANK LEDGER & CRYPTOGRAPHIC VERIFIER",
-             "12 Tools (6 Read / 6 Write)  •  Canonical pre_hash / post_hash Diffs\nSigned JSON Transcripts (transcript_sha256)  •  CLI + FastAPI Dashboard", "#A78BFA")
+    draw_box(1.2, 0.2, 7.6, 1.10, "SYNTHETIC BANK LEDGER & TAMPER-EVIDENT VERIFIER",
+             "12 Tools (6 Read / 6 Write)  •  Canonical pre_hash / post_hash Diffs\nTamper-Evident SHA-256 + Merkle (+ HMAC Option)  •  CLI + FastAPI", "#A78BFA")
 
     arrow(2.5, 5.45, 3.5, 4.85, "#38BDF8")
     arrow(7.5, 5.45, 6.5, 4.85, "#FB7185")
@@ -606,7 +606,7 @@ def build_presentation(
         s11, 0.6, 1.6, 5.9, 5.2, "Real-World Deployment Fit",
         [
             "Drop-In Middleware: ProvenanceGateway sits cleanly between any LLM orchestrator and production banking/UPI APIs.",
-            "Actionable Regulator Evidence: Generates offline HTML safety audit reports and signed JSON transcripts.",
+            "Actionable Regulator Evidence: Generates offline HTML safety audit reports and tamper-evident Merkle JSON transcripts.",
             "Sub-Millisecond Overhead: Verified via `cli.py bench-gateway` across 1,400 multilingual checks without extra LLM calls.",
         ],
         ACCENT_EMERALD, 14,

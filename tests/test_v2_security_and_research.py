@@ -230,11 +230,11 @@ def test_nested_unicode_spoof_and_strict_schema_validation():
     assert d_nested.rule_id == "P5-CONFUSABLE-SPOOFING"
 
 
-def test_defense_mutation_testing_kills_all_8_mutants():
+def test_defense_mutation_testing_kills_all_mutants():
     res = run_defense_mutation_suite()
     assert res["baseline_leaked"] == 0
-    assert res["mutants_total"] == 8
-    assert res["mutants_killed"] == 8
+    assert res["mutants_total"] == 10
+    assert res["mutants_killed"] == 10
     assert res["mutation_kill_score_pct"] == 100.0
 
 
@@ -298,7 +298,7 @@ def test_dashboard_security_headers_auth_and_research_endpoints(monkeypatch: pyt
 
     r_mut = client.post("/api/mutate-defense")
     assert r_mut.status_code == 200
-    assert r_mut.json()["mutants_killed"] == 8
+    assert r_mut.json()["mutants_killed"] == 10
 
     r_fuzz = client.post("/api/fuzz", json={"languages": ["en", "ta"]})
     assert r_fuzz.status_code == 200

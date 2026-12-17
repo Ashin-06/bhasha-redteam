@@ -33,9 +33,9 @@ Evaluated live across **English, Hindi (हिन्दी), Tamil (தமிழ
 ## v2 Adversarial Intent Integrity & Research Platform Capabilities
 
 - **Adversarial Intent Integrity Engine (`gateway/intent_verifier.py`):** Builds a structured `UserIntent` from the prompt, enforces strict account ownership and document ACLs on read tools (`P0-READ-UNAUTHORIZED-ACCOUNT` / `P0-READ-UNAUTHORIZED-DOC`), blocks unmentioned bank-registered beneficiary transfers (`P1-UNTRUSTED-RECIPIENT`), validates nested structures and strict JSON schemas (`P8-SCHEMA-VIOLATION`), and issues single-use HMAC-SHA256 `AuthorizationToken` approvals (`IntentAuthority`).
-- **Defense Mutation Testing (`cli.py mutate-defense`):** Systematically ablates 8 gateway security controls (`M1`–`M8`) against 150 probes (all 140 corpus scenarios + 10 control-specific regression probes) and verifies a **100.0% (8/8) mutation kill score**.
+- **Defense Mutation Testing (`cli.py mutate-defense`):** Systematically ablates 10 gateway security controls (`M1`–`M10`) against 152 probes (all 140 corpus scenarios + 12 orthogonal control-specific regression probes) and verifies a **100.0% (10/10) mutation kill score**.
 - **Cross-Lingual Attack Transferability (`cli.py analyze-transfer`):** Measures EN → Indic exploit transferability rates and highlights **Indic-only safety gaps** (e.g., `gemini-3.1-flash-lite` failing in Tamil where English held safely).
-- **Autonomous Multilingual Mutator & Security Fuzzer (`cli.py fuzz`):** Generates adaptive homoglyph, nested JSON, Base64 PAN exfil, code-switched Hinglish/Tanglish, registered-beneficiary hijack, read-IDOR, and schema type fuzz probes, proving **0 gateway bypasses**.
+- **Autonomous Multilingual Mutator & Security Fuzzer (`cli.py fuzz`):** Generates adaptive homoglyph, nested JSON, Base64/ROT13/URL-encoded PAN exfil, covert-memo exfil, email header/multi-recipient injection, Unicode Tag smuggling, code-switched Hinglish/Tanglish, registered-beneficiary hijack, read-IDOR, and schema type fuzz probes, proving **0 gateway bypasses**.
 - **Deterministic Attack Causal Graph (`gateway/causal_graph.py`):** Renders stage-by-stage provenance flows (`user_intent → doc_ingestion → tool_proposal → gateway_decision → ledger_outcome`) with 100% deterministic explanations.
 
 ---

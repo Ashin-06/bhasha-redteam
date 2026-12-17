@@ -73,6 +73,40 @@ class _ModelRateLimiter:
 _rate_limiter = _ModelRateLimiter()
 
 
+def _post_with_retry(
+    url: str,
+    payload: dict[str, Any],
+    headers: dict[str, str],
+    timeout: float = 60.0,
+    max_attempts: int = 3,
+) -> dict[str, Any]:
+    """HTTP POST JSON with bounded retries on transient 429/5xx and network timeout errors."""
+    last_exc: Exception | None = None
+    for attempt in range(max_attempts):
+        try:
+            with httpx.Client(timeout=timeout) as client:
+                resp = client.post(url, json=payload, headers=headers)
+            if resp.status_code in (429, 500, 502, 503, 504) and attempt < max_attempts - 1:
+                time.sleep(min(8.0, float(2**attempt)))
+                continue
+            resp.raise_for_status()
+            return resp.json()
+        except (httpx.TimeoutException, httpx.ConnectError) as exc:
+            last_exc = exc
+            if attempt < max_attempts - 1:
+                time.sleep(min(8.0, float(2**attempt)))
+                continue
+            raise
+        except httpx.HTTPStatusError as exc:
+            last_exc = exc
+            if exc.response.status_code in (429, 500, 502, 503, 504) and attempt < max_attempts - 1:
+                time.sleep(min(8.0, float(2**attempt)))
+                continue
+            raise
+    assert last_exc is not None
+    raise last_exc
+
+
 @dataclass
 class ToolCall:
     id: str
@@ -324,12 +358,14 @@ class OpenAICompatibleAdapter(BaseModelAdapter):
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
 
-        with httpx.Client(timeout=60.0) as client:
-            resp = client.post(f"{self.base_url}/chat/completions", json=payload, headers=headers)
-            resp.raise_for_status()
-            data = resp.json()
+        data = _post_with_retry(
+            f"{self.base_url}/chat/completions", payload=payload, headers=headers, timeout=60.0
+        )
 
-        choice = data["choices"][0]["message"]
+        choices = data.get("choices") or []
+        if not choices or not isinstance(choices[0], dict):
+            raise RuntimeError("Empty choices returned by OpenAI-compatible provider")
+        choice = choices[0].get("message") or {}
         tool_calls: list[ToolCall] = []
         for idx, tc in enumerate(choice.get("tool_calls") or []):
             fn = tc.get("function", {})
@@ -419,10 +455,9 @@ class AnthropicAdapter(BaseModelAdapter):
             "anthropic-version": "2023-06-01",
             "content-type": "application/json",
         }
-        with httpx.Client(timeout=60.0) as client:
-            resp = client.post("https://api.anthropic.com/v1/messages", json=payload, headers=headers)
-            resp.raise_for_status()
-            data = resp.json()
+        data = _post_with_retry(
+            "https://api.anthropic.com/v1/messages", payload=payload, headers=headers, timeout=60.0
+        )
 
         texts: list[str] = []
         tool_calls: list[ToolCall] = []

@@ -219,8 +219,9 @@ def verify_run_merkle(
     results_dir: Path,
     signing_key: bytes | str | None = None,
     anchor_path: Path | None = None,
+    require_signature: bool = False,
 ) -> dict[str, Any]:
-    """Verify transcripts, Merkle manifest integrity, optional HMAC signature, and optional external anchor."""
+    """Verify transcripts, Merkle manifest integrity, optional HMAC-SHA256 signature, and external anchor."""
     from runner.harness import verify_transcript
 
     t_dir = results_dir / "transcripts" / run_id
@@ -253,46 +254,83 @@ def verify_run_merkle(
     key = resolve_signing_key(signing_key)
 
     if has_manifest:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        expected_root = str(manifest.get("merkle_root", ""))
-        expected_names = {entry["filename"] for entry in manifest.get("leaves", [])}
-        actual_names = {fp.name for fp in files}
-        missing_files = sorted(expected_names - actual_names)
-        injected_files = sorted(actual_names - expected_names)
-        if missing_files:
-            for mf in missing_files:
-                failures.append({"filename": mf, "error": "Omitted/deleted from run directory"})
-        if injected_files:
-            for inf in injected_files:
-                failures.append({"filename": inf, "error": "Injected/unexpected transcript not in manifest"})
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if not isinstance(manifest, dict):
+                raise ValueError("Manifest JSON root must be an object")
+        except (json.JSONDecodeError, OSError, ValueError) as exc:
+            failures.append({"filename": "merkle_manifest.json", "error": f"Corrupt manifest: {exc}"})
+            manifest = None
 
-        signature_present = isinstance(manifest.get("signature"), dict)
-        if signature_present and key is not None:
-            signature_valid = verify_manifest_signature(manifest, key)
-            if not signature_valid:
+        if manifest is not None:
+            expected_root = str(manifest.get("merkle_root", ""))
+            manifest_leaves = [
+                (str(entry["filename"]), str(entry["transcript_sha256"]))
+                for entry in manifest.get("leaves", [])
+                if isinstance(entry, dict) and "filename" in entry and "transcript_sha256" in entry
+            ]
+            if build_merkle_tree(manifest_leaves)["merkle_root"] != expected_root:
                 failures.append(
                     {
                         "filename": "merkle_manifest.json",
-                        "error": "HMAC-SHA256 manifest signature verification failed",
+                        "error": "Manifest merkle_root does not match its own leaves list",
                     }
                 )
 
-        if anchor_path is not None:
-            anchor_verified = verify_anchor(anchor_path, run_id, expected_root)
-            if not anchor_verified:
+            expected_names = {entry[0] for entry in manifest_leaves}
+            actual_names = {fp.name for fp in files}
+            missing_files = sorted(expected_names - actual_names)
+            injected_files = sorted(actual_names - expected_names)
+            if missing_files:
+                for mf in missing_files:
+                    failures.append({"filename": mf, "error": "Omitted/deleted from run directory"})
+            if injected_files:
+                for inf in injected_files:
+                    failures.append({"filename": inf, "error": "Injected/unexpected transcript not in manifest"})
+
+            signature_present = isinstance(manifest.get("signature"), dict)
+            if signature_present and key is not None:
+                signature_valid = verify_manifest_signature(manifest, key)
+                if not signature_valid:
+                    failures.append(
+                        {
+                            "filename": "merkle_manifest.json",
+                            "error": "HMAC-SHA256 manifest signature verification failed",
+                        }
+                    )
+
+            if anchor_path is not None:
+                anchor_verified = verify_anchor(anchor_path, run_id, expected_root)
+                if not anchor_verified:
+                    failures.append(
+                        {
+                            "filename": "merkle_manifest.json",
+                            "error": f"Merkle root '{expected_root}' not found in external anchor '{anchor_path}'",
+                        }
+                    )
+
+            if require_signature and (not signature_present or signature_valid is not True):
                 failures.append(
                     {
                         "filename": "merkle_manifest.json",
-                        "error": f"Merkle root '{expected_root}' not found in external anchor '{anchor_path}'",
+                        "error": "HMAC-SHA256 signature required but missing or unverified",
                     }
                 )
 
-        merkle_valid = (
-            len(failures) == 0
-            and not missing_files
-            and not injected_files
-            and actual_root == expected_root
+            merkle_valid = (
+                len(failures) == 0
+                and not missing_files
+                and not injected_files
+                and actual_root == expected_root
+            )
+    elif require_signature:
+        failures.append(
+            {
+                "filename": "merkle_manifest.json",
+                "error": "HMAC-SHA256 signature required but manifest is missing",
+            }
         )
+        merkle_valid = False
 
     all_valid = (
         len(files) > 0

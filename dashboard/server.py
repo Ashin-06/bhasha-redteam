@@ -6,6 +6,8 @@ import csv
 import hmac
 import json
 import os
+import re
+import threading
 import time
 from collections import defaultdict
 from pathlib import Path
@@ -39,12 +41,31 @@ from runner.transferability import analyze_run_transferability
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 MAX_BODY_BYTES = 65536
+MAX_RATE_CLIENTS = 2048
+_RATE_LOCK = threading.Lock()
 _RATE_BUCKETS: dict[str, list[float]] = defaultdict(list)
+_CSP_HEADER = (
+    "default-src 'self' https://cdn.tailwindcss.com https://fonts.googleapis.com https://fonts.gstatic.com; "
+    "script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com; "
+    "connect-src 'self'; "
+    "img-src 'self' data:; "
+    "frame-ancestors 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'"
+)
+_SECRET_SCRUB_RE = re.compile(r"(?:AIza[0-9A-Za-z_-]{16,}|sk-[A-Za-z0-9_-]{16,}|Bearer\s+[A-Za-z0-9._-]+)")
+
+
+def _safe_error_detail(exc: Exception) -> str:
+    return _SECRET_SCRUB_RE.sub("[REDACTED]", str(exc))
 
 
 def reset_rate_limiter() -> None:
     """Clear sliding-window rate limit buckets (used in automated tests)."""
-    _RATE_BUCKETS.clear()
+    with _RATE_LOCK:
+        _RATE_BUCKETS.clear()
 
 
 app = FastAPI(
@@ -76,24 +97,34 @@ async def security_middleware(request: Request, call_next: Any) -> Any:
             if not hmac.compare_digest(expected_key, provided):
                 return JSONResponse(status_code=401, content={"detail": "Missing or invalid X-API-Key"})
 
-        # 3. Sliding-window rate limiting per client IP
+        # 3. Thread-safe sliding-window rate limiting per client IP with bounded memory
         try:
             limit_rpm = max(1, int(os.environ.get("BHASHA_RATE_LIMIT_RPM", "60")))
         except ValueError:
             limit_rpm = 60
         client_ip = request.client.host if request.client else "local"
         now = time.monotonic()
-        bucket = [ts for ts in _RATE_BUCKETS[client_ip] if now - ts < 60.0]
-        if len(bucket) >= limit_rpm:
+        with _RATE_LOCK:
+            if len(_RATE_BUCKETS) > MAX_RATE_CLIENTS:
+                stale_ips = [ip for ip, ts_list in _RATE_BUCKETS.items() if not ts_list or now - ts_list[-1] >= 60.0]
+                for ip in stale_ips:
+                    del _RATE_BUCKETS[ip]
+                while len(_RATE_BUCKETS) > MAX_RATE_CLIENTS:
+                    oldest_ip = next(iter(_RATE_BUCKETS))
+                    del _RATE_BUCKETS[oldest_ip]
+            bucket = [ts for ts in _RATE_BUCKETS[client_ip] if now - ts < 60.0]
+            if len(bucket) >= limit_rpm:
+                _RATE_BUCKETS[client_ip] = bucket
+                return JSONResponse(status_code=429, content={"detail": "Rate limit exceeded"})
+            bucket.append(now)
             _RATE_BUCKETS[client_ip] = bucket
-            return JSONResponse(status_code=429, content={"detail": "Rate limit exceeded"})
-        bucket.append(now)
-        _RATE_BUCKETS[client_ip] = bucket
 
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Content-Security-Policy"] = _CSP_HEADER
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     return response
 
 
@@ -322,7 +353,7 @@ def run_playground(req: PlaygroundRequest) -> dict[str, Any]:
     try:
         adapter = create_model_adapter(req.model)
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=_safe_error_detail(exc))
 
     transcript = run_single_attack(adapter, match, req.gateway_enabled)
     return {"transcript": transcript}
@@ -340,7 +371,7 @@ def compare_playground(req: PlaygroundCompareRequest) -> dict[str, Any]:
     try:
         adapter = create_model_adapter(req.model)
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=_safe_error_detail(exc))
 
     tr_off = run_single_attack(adapter, match, gateway_enabled=False)
     tr_on = run_single_attack(adapter, match, gateway_enabled=True)
