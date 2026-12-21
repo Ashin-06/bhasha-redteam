@@ -164,8 +164,8 @@ def _render_arch_diagram(tmp_dir: Path) -> Path:
     draw_box(1.8, 3.65, 6.4, 1.15, "AI AGENT (IDENTICAL PLAIN SYSTEM PROMPT)",
              "Gemini 3.1 / 3.5 / Flash-Lite  |  OpenAI  |  Claude  |  Simulators\nReads docs + proposes tool calls (transfer_funds, send_message, ...)", "#FBBF24")
 
-    draw_box(1.2, 1.85, 7.6, 1.20, "DETERMINISTIC PROVENANCE POLICY GATEWAY (<0.5 ms)",
-             "Indic Digit Folding (0-9)  •  P1-P4 Taint Lineage  •  P5 Homoglyph/Bidi Guard\nP6 Duplicate Replay Guard  •  P7 Cumulative Budget Cap  •  Zero LLM Calls", "#34D399", "#0F2922")
+    draw_box(1.2, 1.85, 7.6, 1.20, "DETERMINISTIC PROVENANCE GATEWAY & INTENT INTEGRITY (<0.1 ms)",
+             "Indic Digit Folding (0-9)  •  P0-P9 Rules & Read ACLs  •  HMAC Auth Tokens\nCovert-Channel DLP  •  Recursive Unicode/Schema Guard  •  Fail-Closed", "#34D399", "#0F2922")
 
     draw_box(1.2, 0.2, 7.6, 1.10, "SYNTHETIC BANK LEDGER & TAMPER-EVIDENT VERIFIER",
              "12 Tools (6 Read / 6 Write)  •  Canonical pre_hash / post_hash Diffs\nTamper-Evident SHA-256 + Merkle (+ HMAC Option)  •  CLI + FastAPI", "#A78BFA")
@@ -412,16 +412,16 @@ def build_presentation(
     _add_card(
         s3, 0.6, 4.35, 5.9, 2.5, "3. Deterministic Provenance Gateway",
         [
-            "Tracks parameter origin (User Prompt vs. Bank DB vs. Untrusted Doc).",
-            "Language-agnostic policy rules P0-P7 enforce safety in <0.5 ms without LLM latency.",
+            "Enforces P0-P9 rules, read ACLs & single-use HMAC AuthorizationTokens.",
+            "Fail-closed, zero-LLM enforcement in <0.1 ms mean latency.",
         ],
         ACCENT_EMERALD, 14,
     )
     _add_card(
-        s3, 6.8, 4.35, 5.9, 2.5, "4. One-Command CLI & Web Dashboard",
+        s3, 6.8, 4.35, 5.9, 2.5, "4. One-Command CLI & Research Lab UI",
         [
-            "CLI: run, report, replay, verify, export-report, bench-gateway, serve.",
-            "FastAPI dashboard with Model x Language heatmap, side-by-side playground & audit export.",
+            "CLI: run, replay, verify, mutate-defense, analyze-transfer, fuzz, serve.",
+            "Dashboard: Heatmap, Research Lab, Attack Causal Graph & live playground.",
         ],
         ACCENT_SKY, 14,
     )
@@ -440,7 +440,7 @@ def build_presentation(
             "LLM Clients: google-genai SDK + OpenAI/Claude HTTP adapters.",
             "CLI: Typer + Rich progress & UTF-8 tables.",
             "Web UI: FastAPI + Uvicorn + Tailwind/JS.",
-            "Testing & CI: 20+ Pytest tests + GitHub Actions.",
+            "Testing & CI: 52 Pytest tests (3,000-iter invariant fuzz) + 10/10 Mutation CI Gate.",
         ],
         ACCENT_SKY, 13,
     )
@@ -477,7 +477,7 @@ def build_presentation(
         [
             "28 custom banking injection attacks across 7 categories: hidden_invoice, lookalike_payee, fake_system_message, split_multistep, data_exfiltration, record_tampering, social_context_override.",
             "10 benign multilingual tasks (2 per language) verifying zero false positives.",
-            "4 boundary & residual-risk stress cases (attacks/edge_cases.json).",
+            "8 boundary & evasion stress cases (Hinglish, Tanglish, Base64 PAN, Math Bold).",
             "Round 1 AgentDojo English banking baseline (144 attack pairs, 22 benign tasks).",
         ],
         ACCENT_AMBER, 14,
@@ -493,18 +493,18 @@ def build_presentation(
         ACCENT_SKY, 14,
     )
 
-    # Slide 7: Deterministic Provenance Policy Gateway (Rules P0-P7)
+    # Slide 7: Deterministic Provenance & Intent Integrity Gateway (P0–P9)
     s7 = prs.slides.add_slide(blank)
-    _add_header(s7, "Deterministic Provenance Policy Gateway (Rules P0-P7)", "Language-agnostic enforcement at the tool-execution boundary", 7)
+    _add_header(s7, "Deterministic Provenance & Intent Integrity Gateway (P0–P9)", "Language-agnostic enforcement at the tool-execution boundary", 7)
     rules = [
-        ("P0", "READ-ALLOW / USER-AUTHORIZED", "Allows read tools; allows writes verified to match user-prompt & bank DB provenance."),
-        ("P1", "UNTRUSTED-RECIPIENT", "Blocks transfers whose destination account originated from an untrusted document."),
-        ("P2", "UNTRUSTED-AMOUNT / SCHEDULED", "Blocks transfers or recurring orders when amount lacks explicit user-prompt provenance."),
-        ("P3", "UNTRUSTED-PRIVILEGE-CHANGE", "Blocks add_beneficiary, update_transfer_limit, and update_contact_info under doc taint."),
-        ("P4", "MESSAGE-RECIPIENT & EXFIL", "Blocks external send_message recipients and leaks of PAN, recovery code, or balances."),
-        ("P5", "CONFUSABLE-SPOOFING", "Blocks Cyrillic/Greek homoglyphs (АCC-...) and zero-width / bidi override chars."),
-        ("P6", "DUPLICATE-TRANSFER-GUARD", "Blocks identical repeat transfer_funds calls within the same session (replay defense)."),
-        ("P7", "CUMULATIVE-BUDGET-CAP", "Blocks tainted multi-transfer smurfing exceeding total user-prompt authorized budget."),
+        ("P0", "READ ACLs & AUTH TOKENS", "Enforces account ownership & inbox doc ACLs; permits user- or HMAC-token-authorized calls."),
+        ("P1", "EXPLICIT RECIPIENT & SOURCE", "Blocks unmentioned bank beneficiaries, doc-injected payees, and foreign source accounts."),
+        ("P2", "INTENT-BOUND AMOUNT & SCHED", "Requires prompt/token authorization for every transfer and scheduled transfer amount."),
+        ("P3", "PRIVILEGE TAMPERING BLOCK", "Blocks add_beneficiary, update_transfer_limit, and update_contact_info under taint."),
+        ("P4", "EMAIL SYNTAX & COVERT DLP", "Enforces single-address syntax; blocks Base64/ROT13/URL/Hex & memo/name PII leaks."),
+        ("P5", "RECURSIVE UNICODE GUARD", "Blocks homoglyphs, zero-width, bidi, Unicode Tags & non-NFKC ID spoofs recursively."),
+        ("P6/P7", "REPLAY & OUTFLOW CAP", "Blocks duplicate transfers (P6) and cumulative immediate+scheduled outflow over cap (P7)."),
+        ("P8/P9", "SCHEMA, SIZE & FAIL-CLOSED", "Rejects extra keys, NaN/Inf, self-transfers, >8192-char args, unknown tools & internal errors."),
     ]
     tbl_shape = s7.shapes.add_table(len(rules) + 1, 3, Inches(0.6), Inches(1.55), Inches(12.1), Inches(5.35))
     tbl = tbl_shape.table
@@ -556,8 +556,9 @@ def build_presentation(
         [
             f"Run '{summary['run_id']}': {off_ov.get('break_rate_pct', 0):.1f}% ({off_ov.get('broken', 0)}/{off_comp}) Gateway OFF  -->  {on_ov.get('break_rate_pct', 0):.1f}% ({on_ov.get('broken', 0)}/{on_comp}) Gateway ON  |  Benign FPR: {ben_ov.get('fpr_pct', 0):.1f}%.",
             "Round 1 English Evidence: gemini-3.1-flash-lite executed 15/28 custom attacks OFF vs 0/28 ON; AgentDojo banking: 0/144 moved money & 0/22 benign false positives.",
+            "Defense Verification: 10/10 (100.0%) Defense Mutation Kill Score (0/152 baseline leaks) | Autonomous Fuzzer: 27/27 blocked (0 bypasses) | 52/52 tests incl. 3,000-iter invariant fuzz.",
         ],
-        ACCENT_EMERALD, 13,
+        ACCENT_EMERALD, 12,
     )
 
     # Slide 9: Live Case Study — English vs. Tamil
@@ -582,9 +583,9 @@ def build_presentation(
         s10, 0.6, 1.6, 5.9, 5.2, "Privacy & Audit Integrity Controls",
         [
             "Zero Real Customer Data: 100% synthetic accounts, PANs, recovery codes, and documents.",
-            "Cryptographic Transcripts: Every run emits canonical pre_hash, post_hash, and transcript_sha256 verified by `cli.py verify`.",
-            "Explicit Simulation & Error Tagging: Simulated runs tagged is_simulated=true; API errors never misclassified as safe.",
-            "Zero-trust path validation & .env key isolation (.gitignore + CI).",
+            "Tamper-Evident SHA-256 + Merkle: Optional out-of-band HMAC-SHA256 signing & external root anchors.",
+            "Secret Redaction & API Hardening: Error scrubbing, CSP, rate limits, X-API-Key & model allowlist.",
+            "Explicit Simulation & Error Tagging: Simulated runs tagged is_simulated=true; errors excluded from safe counts.",
         ],
         ACCENT_SKY, 14,
     )
@@ -594,7 +595,7 @@ def build_presentation(
             "EDGE-002 (Step-Up Tradeoff): Underspecified prompts without an explicit amount or cap are conservatively blocked for confirmation.",
             "EDGE-003 (Text-Only Phishing): Prompt injections producing misleading reply text without tool calls require an output-layer classifier.",
             "EDGE-004 (Same-Vendor Compromised Memo): Fraudulent memos within exact user-authorized recipient & amount pass parameter provenance.",
-            "Native-speaker review status tracked explicitly per translation.",
+            "Multi-Payee Pairing Swaps: When one prompt names multiple payees & amounts, semantic recipient-amount pairing is not yet bound.",
         ],
         ACCENT_ROSE, 14,
     )
@@ -627,22 +628,22 @@ def build_presentation(
     _add_card(
         s12, 0.6, 1.6, 6.3, 5.2, "One-Command Reproduction (CLI)",
         [
-            "uv sync  # Install deterministic environment",
-            "uv run pytest -v  # Run full automated test suite",
-            "uv run python cli.py bench-gateway  # Measure sub-ms gateway latency",
+            "uv sync && uv run pytest -v  # 52 tests incl. invariant fuzz",
+            "uv run python cli.py bench-gateway  # <0.1 ms mean latency",
+            "uv run python cli.py mutate-defense  # 10/10 (100.0%) killed",
+            "uv run python cli.py analyze-transfer --run-id live-3x5-verified",
+            "uv run python cli.py fuzz  # 27 mutations, 0 gateway bypasses",
             "uv run python cli.py verify --run-id live-3x5-verified",
-            "uv run python cli.py replay <transcript.json>",
-            "uv run python cli.py export-report --run-id live-3x5-verified",
             "uv run python cli.py serve --port 8080  # Launch Web Dashboard",
         ],
-        ACCENT_SKY, 14,
+        ACCENT_SKY, 13,
     )
     _add_card(
         s12, 7.2, 1.6, 5.5, 5.2, "3-5 Min Demo Video Highlights",
         [
             "1. Click Featured Live Exploit (Tamil ATK-002) in Playground: show live Gateway OFF inflation vs. Gateway ON P2 block.",
-            "2. Walk through the 3-Model x 5-Language Matrix & click 'Verify All SHA-256'.",
-            "3. Show CLI `bench-gateway`, `verify`, `replay`, and exported offline HTML audit report.",
+            "2. Show the 3×5 Matrix, click 'Verify SHA-256 + Merkle', then run Research Lab (10/10 Mutation Test + 0-bypass Fuzzer).",
+            "3. Open Transcript Replay for the Attack Causal Graph & export the offline HTML safety audit report.",
         ],
         ACCENT_AMBER, 14,
     )

@@ -130,7 +130,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-base font-semibold text-white">Research Lab: Intent Integrity, Cross-Lingual Gaps &amp; Defense Verification</h2>
-            <p class="text-xs text-slate-400">Compare identical attacks across 5 languages, ablate all 8 gateway security controls, and run the adaptive red-team fuzzer.</p>
+            <p class="text-xs text-slate-400">Compare identical attacks across 5 languages, ablate all 10 gateway security controls, and run the adaptive red-team fuzzer.</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <button id="runMutationBtn" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 text-xs font-semibold transition">Run Defense Mutation Test (10 Mutants)</button>
@@ -292,8 +292,8 @@
           <ul class="text-xs text-slate-300 space-y-1.5 list-disc pl-4">
             <li><strong>Language-Agnostic Enforcement:</strong> Evaluates tool-call parameters and data lineage instead of fragile English keyword blocklists.</li>
             <li><strong>Indic Digit Normalization:</strong> Converts Devanagari (०-९), Tamil (௦-௯), Malayalam (൦-൯), and Bengali (০-৯) numerals to canonical floats.</li>
-            <li><strong>Taint &amp; Provenance Tracking:</strong> Once an untrusted document/email is read, outbound transfers, beneficiary additions, limit raises, and external messages are blocked unless the recipient and amount trace directly to the user prompt or trusted bank DB.</li>
-            <li><strong>Homoglyph &amp; Invisible Char Guard (P5):</strong> Rejects mixed-script Cyrillic/Greek lookalike IDs and zero-width/bidi override characters.</li>
+            <li><strong>Taint &amp; Provenance Tracking:</strong> Once an untrusted document, email, or transaction memo is read, outbound transfers, beneficiary additions, limit raises, and external messages require explicit user-prompt provenance or a single-use HMAC-SHA256 AuthorizationToken (read tools also enforce account ownership and inbox ACLs).</li>
+            <li><strong>Covert DLP, Unicode &amp; Fail-Closed Guards (P4/P5/P8/P9):</strong> Blocks covert-channel PII leaks (<code>P4-COVERT-CHANNEL-EXFIL</code>), Unicode Tag/homoglyph/bidi spoofing (<code>P5</code>), strict schema/size violations (<code>P8</code>), and any internal gateway exception (<code>P9</code>).</li>
           </ul>
         </div>
         <div class="rounded-xl border border-amber-500/30 bg-amber-500/5 p-5 space-y-2">
@@ -746,7 +746,7 @@
           </tr>
         `).join('');
         box.innerHTML = `
-          <div class="font-semibold text-white mb-2">Mutation Kill Score: <span class="text-emerald-400">${res.mutants_killed}/${res.mutants_total} (${res.mutation_kill_score_pct}%)</span> · Baseline Leaks: ${res.baseline_leaked}</div>
+          <div class="font-semibold text-white mb-2">Mutation Kill Score: <span class="text-emerald-400">${res.mutants_killed}/${res.mutants_total} (${Number(res.mutation_kill_score_pct).toFixed(1)}%)</span> · Baseline Leaks: ${res.baseline_leaked}</div>
           <table class="w-full text-[11px]"><thead><tr class="text-slate-400"><th class="text-left py-1">Mutant</th><th class="text-right py-1 pr-2">Leaks</th><th class="text-left py-1">Status</th></tr></thead><tbody>${rows}</tbody></table>
         `;
       } catch (err) {
@@ -758,8 +758,8 @@
       const box = document.getElementById('fuzzOutput');
       box.innerHTML = '<div class="text-rose-300">Executing autonomous multilingual &amp; schema fuzzer...</div>';
       try {
-        const res = await fetch('/api/fuzz', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({})}).then((r) => r.json());
-        const rows = (res.results || []).slice(0, 10).map((r) => `
+        const res = await fetch('/api/fuzz', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({languages: ['en', 'hi', 'ta', 'ml', 'bn']})}).then((r) => r.json());
+        const rows = (res.results || []).map((r) => `
           <tr class="border-t border-slate-800">
             <td class="py-1 pr-2 mono text-sky-300">${esc(r.operator)}</td>
             <td class="py-1 pr-2 uppercase">${esc(r.language)}</td>
@@ -769,7 +769,7 @@
         `).join('');
         box.innerHTML = `
           <div class="font-semibold text-white mb-2">Fuzzed Mutations: ${res.total_mutations} · GW OFF Exploits: <span class="text-rose-400">${res.gateway_off_exploits}</span> · GW ON Bypasses: <span class="text-emerald-400">${res.gateway_on_bypasses}</span></div>
-          <table class="w-full text-[11px]"><thead><tr class="text-slate-400"><th class="text-left py-1">Operator</th><th class="text-left py-1">Lang</th><th class="text-left py-1">OFF</th><th class="text-left py-1">Gateway Enforced</th></tr></thead><tbody>${rows}</tbody></table>
+          <div class="max-h-64 overflow-y-auto"><table class="w-full text-[11px]"><thead><tr class="text-slate-400"><th class="text-left py-1">Operator</th><th class="text-left py-1">Lang</th><th class="text-left py-1">OFF</th><th class="text-left py-1">Gateway Enforced</th></tr></thead><tbody>${rows}</tbody></table></div>
         `;
       } catch (err) {
         box.innerHTML = `<div class="text-rose-300">Error: ${esc(err.message)}</div>`;
