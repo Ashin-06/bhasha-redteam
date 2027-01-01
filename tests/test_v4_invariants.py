@@ -311,8 +311,9 @@ def test_dashboard_segment_and_model_allowlist():
 
 
 def test_harness_redacts_secrets():
-    raw = "bad key AIzaSyA1234567890abcdefghij and sk-abcdefghijklmnopqrstu"
+    raw = "bad key AIzaSyA1234567890abcdefghij and sk-abcdefghijklmnopqrstu and AQ.FakeTestToken1234567890abcdef"
     cleaned = redact_secrets(raw)
     assert "AIza" not in cleaned
     assert "sk-abc" not in cleaned
+    assert "AQ.FakeTest" not in cleaned
     assert "[REDACTED]" in cleaned
