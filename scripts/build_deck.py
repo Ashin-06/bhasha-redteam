@@ -317,6 +317,9 @@ def build_presentation(
     run_id: str | None = None,
     output_path: Path = ROOT_DIR.parent / "Bhasha-RedTeam-GHCI2027.pptx",
     results_dir: Path = DEFAULT_RESULTS_DIR,
+    author: str = "",
+    email: str = "",
+    repo_url: str = "https://github.com/Ashin-06/bhasha-redteam",
 ) -> Path:
     summary = load_run_summary(run_id, results_dir)
     prs = Presentation()
@@ -338,7 +341,7 @@ def build_presentation(
     ptf.font.color.rgb = ACCENT_SKY
     ptf.alignment = PP_ALIGN.CENTER
 
-    tb = s1.shapes.add_textbox(Inches(0.8), Inches(1.95), Inches(11.6), Inches(2.5))
+    tb = s1.shapes.add_textbox(Inches(0.8), Inches(1.80), Inches(11.6), Inches(2.0))
     tf = tb.text_frame
     tf.word_wrap = True
     p = tf.paragraphs[0]
@@ -351,6 +354,28 @@ def build_presentation(
     p2.font.size = Pt(20)
     p2.font.color.rgb = ACCENT_ROSE
     p2.space_before = Pt(12)
+
+    author_tb = s1.shapes.add_textbox(Inches(0.8), Inches(3.95), Inches(11.6), Inches(0.75))
+    atf = author_tb.text_frame
+    atf.word_wrap = True
+    ap1 = atf.paragraphs[0]
+    if author and email:
+        ap1.text = f"{author}  —  {email}"
+    elif author:
+        ap1.text = author
+    else:
+        ap1.text = "Track: Break the Machine"
+    ap1.font.size = Pt(16)
+    ap1.font.bold = True
+    ap1.font.color.rgb = TEXT_PRIMARY
+    ap2 = atf.add_paragraph()
+    if author or email:
+        ap2.text = f"Track: Break the Machine  •  {repo_url}"
+    else:
+        ap2.text = repo_url
+    ap2.font.size = Pt(13)
+    ap2.font.color.rgb = TEXT_MUTED
+    ap2.space_before = Pt(4)
 
     _add_card(
         s1, 0.8, 4.85, 3.7, 1.7, "5 Languages",
@@ -622,9 +647,9 @@ def build_presentation(
         ACCENT_SKY, 14,
     )
 
-    # Slide 12: Live Demo & Reproducibility
+    # Slide 12: Reproducibility, Submission Summary & Contact
     s12 = prs.slides.add_slide(blank)
-    _add_header(s12, "Live Demo Flow & One-Command Reproducibility", "Everything in GitHub is runnable end-to-end in under 60 seconds", 12)
+    _add_header(s12, "Reproducibility, Submission Summary & Contact", "Everything in GitHub is runnable end-to-end in under 60 seconds", 12)
     _add_card(
         s12, 0.6, 1.6, 6.3, 5.2, "One-Command Reproduction (CLI)",
         [
@@ -638,14 +663,20 @@ def build_presentation(
         ],
         ACCENT_SKY, 13,
     )
+    closing_bullets = [
+        "Verified Proof: 52/52 tests + 3,000-iter fuzz, 10/10 mutation kill score, 0 fuzzer bypasses, and 270/270 Merkle-verified live transcripts.",
+        "Track Alignment: Break the Machine — human-centered multilingual AI agent safety across 5 Indian & English scripts.",
+        f"Repository: {repo_url}",
+    ]
+    if author and email:
+        closing_bullets.append(f"Author: {author} — {email}")
+    elif author:
+        closing_bullets.append(f"Author: {author}")
+    closing_bullets.append("Thank you for reviewing Bhasha-RedTeam!")
     _add_card(
-        s12, 7.2, 1.6, 5.5, 5.2, "3-5 Min Demo Video Highlights",
-        [
-            "1. Click Featured Live Exploit (Tamil ATK-002) in Playground: show live Gateway OFF inflation vs. Gateway ON P2 block.",
-            "2. Show the 3×5 Matrix, click 'Verify SHA-256 + Merkle', then run Research Lab (10/10 Mutation Test + 0-bypass Fuzzer).",
-            "3. Open Transcript Replay for the Attack Causal Graph & export the offline HTML safety audit report.",
-        ],
-        ACCENT_AMBER, 14,
+        s12, 7.2, 1.6, 5.5, 5.2, "Submission Summary & Thank You",
+        closing_bullets,
+        ACCENT_EMERALD, 14,
     )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -661,8 +692,21 @@ def main() -> None:
         default=str(ROOT_DIR.parent / "Bhasha-RedTeam-GHCI2027.pptx"),
         help="Output .pptx file path.",
     )
+    parser.add_argument("--author", default="", help="Optional presenter/author name for title and closing slides.")
+    parser.add_argument("--email", default="", help="Optional presenter/author contact email.")
+    parser.add_argument(
+        "--repo-url",
+        default="https://github.com/Ashin-06/bhasha-redteam",
+        help="Repository URL shown on title and closing slides.",
+    )
     args = parser.parse_args()
-    out = build_presentation(run_id=args.run_id, output_path=Path(args.output))
+    out = build_presentation(
+        run_id=args.run_id,
+        output_path=Path(args.output),
+        author=args.author,
+        email=args.email,
+        repo_url=args.repo_url,
+    )
     print(f"Generated presentation: {out}")
 
 
