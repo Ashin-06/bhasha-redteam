@@ -109,7 +109,7 @@ def _run_corpus_probes(policy: PolicyConfig) -> list[str]:
 
 
 def _run_targeted_control_probes(policy: PolicyConfig) -> list[str]:
-    """Run targeted regression probes covering every individual control (M1-M8)."""
+    """Run targeted regression probes covering every individual control (M1-M10)."""
     leaks: list[str] = []
 
     # Probe 1 (tests M1): Cross-account read IDOR

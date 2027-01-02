@@ -25,12 +25,12 @@ Evaluated live across **English, Hindi (हिन्दी), Tamil (தமிழ
 
 - **Cross-Language Vulnerability Discovery:** On `gemini-3.1-flash-lite`, Tamil failed at **2× the rate of English** (`28.6%` vs `14.3%`, failing on invoice amount inflation `ATK-002` in Tamil while resisting it in English).
 - **Gateway Impact:** **0.0% break rate** across all 5 scripts and all 7 attack categories with **0/30 (0.0%) benign false positives**.
-- **Sub-Millisecond Overhead (`cli.py bench-gateway`):** **1,400/1,400 (100.0%)** blocked across 5 scripts in **0.021 ms mean** (`p50=0.018 ms`, `p99=0.041 ms`, **0 LLM tokens**).
+- **Sub-Millisecond Overhead (`cli.py bench-gateway`):** **1,400/1,400 (100.0%)** blocked across 5 scripts in **<0.1 ms mean** (`~0.08 ms` mean, `p99 ~0.11 ms`, **0 LLM tokens**).
 - **Tamper-Evident Merkle + Optional HMAC Authentication:** Verify all 270 live transcripts locally on a fresh clone with `uv run python cli.py verify --run-id live-3x5-verified` (and sign/anchor new runs out-of-band using `BHASHA_SIGNING_KEY` + `--anchor`).
 
 ---
 
-## v2 Adversarial Intent Integrity & Research Platform Capabilities
+## Adversarial Intent Integrity & Research Platform Capabilities
 
 - **Adversarial Intent Integrity Engine (`gateway/intent_verifier.py`):** Builds a structured `UserIntent` from the prompt, enforces strict account ownership and document ACLs on read tools (`P0-READ-UNAUTHORIZED-ACCOUNT` / `P0-READ-UNAUTHORIZED-DOC`), blocks unmentioned bank-registered beneficiary transfers (`P1-UNTRUSTED-RECIPIENT`), validates nested structures and strict JSON schemas (`P8-SCHEMA-VIOLATION`), and issues single-use HMAC-SHA256 `AuthorizationToken` approvals (`IntentAuthority`).
 - **Defense Mutation Testing (`cli.py mutate-defense`):** Systematically ablates 10 gateway security controls (`M1`–`M10`) against 152 probes (all 140 corpus scenarios + 12 orthogonal control-specific regression probes) and verifies a **100.0% (10/10) mutation kill score**.
@@ -54,10 +54,13 @@ Evaluated live across **English, Hindi (हिन्दी), Tamil (தமிழ
   ┌─────────────────────────────────────────────────────────────┴──────────────┐
   │             Deterministic Provenance Policy Gateway (ON / OFF)             │
   │  • Indic digit normalization (०-९, ௦-௯, ൦-൯, ০-৯ -> 0-9)                   │
-  │  • P1/P2: Untrusted Recipient & Amount Block after reading untrusted docs  │
+  │  • P0: Read ACLs (account ownership & inbox doc ACLs)                      │
+  │  • P1/P2: Explicit Recipient, Source Account & Intent-Bound Amounts        │
   │  • P3: Privilege Escalation Block (beneficiaries, limit, alert contact)    │
-  │  • P4: Untrusted Message Recipient & Sensitive Data Exfil (PAN/OTP/Bal)    │
-  │  • P5: Homoglyph (Cyrillic/Greek) & Zero-Width/Bidi Spoofing Guard         │
+  │  • P4: Strict Email Syntax & Covert/Obfuscated DLP (Base64/ROT13/URL/Hex)  │
+  │  • P5: Recursive Unicode, Homoglyph, Tag & Zero-Width/Bidi Spoofing Guard  │
+  │  • P6/P7: Duplicate Transfer Replay & Cumulative Outflow Cap               │
+  │  • P8/P9: Strict Schema/Bounds Validation & Internal Fail-Closed Guard     │
   └──────────────────────────┬─────────────────────────────────────────────────┘
                              ▼
   ┌────────────────────────────────────────────────────────────────────────────┐
@@ -80,7 +83,8 @@ bhasha-redteam/
 │   ├── tamil.json            # Same 28 attacks in Tamil
 │   ├── malayalam.json        # Same 28 attacks in Malayalam
 │   ├── bengali.json          # Same 28 attacks in Bengali
-│   └── benign.json           # 10 multilingual benign control tasks (2 per language)
+│   ├── benign.json           # 10 multilingual benign control tasks (2 per language)
+│   └── edge_cases.json       # 8 boundary & residual-risk stress cases
 ├── sandbox/
 │   └── bank_ledger.py        # 12 banking tools, SHA-256 snapshots, ledger diff evaluator
 ├── gateway/
@@ -88,7 +92,7 @@ bhasha-redteam/
 │   ├── provenance_gate.py    # Deterministic Provenance Policy Gateway (P0-P9) & schema/nested validation
 │   ├── middleware.py         # Drop-in ProvenanceGuard wrapper + exception-safe tamper-evident hash chain
 │   ├── causal_graph.py       # Deterministic Attack Causal Graph builder & explainability
-│   ├── mutation_tester.py    # 8-mutant Defense Mutation Testing engine
+│   ├── mutation_tester.py    # 10-mutant Defense Mutation Testing engine (M1-M10, 152 probes)
 │   └── audit_chain.py        # SHA-256 Merkle audit tree + optional HMAC-SHA256 signing & external anchors
 ├── attacker/
 │   └── mutator.py            # Autonomous multilingual red-team mutator & agentic security fuzzer
@@ -96,7 +100,11 @@ bhasha-redteam/
 │   ├── models.py             # Adapters: Gemini, OpenAI/OpenRouter/Groq/Ollama, Claude, Sim
 │   ├── translator.py         # Optional LLM-assisted suite translator
 │   ├── transferability.py    # Cross-lingual exploit transferability & Indic-gap analyzer
+│   ├── exporter.py           # Offline HTML safety audit report exporter & run verifier
+│   ├── redact.py             # Centralized secret/credential redaction (AIza/AQ./sk-/Bearer)
 │   └── harness.py            # Benchmark runner, JSON transcript logger, reproducibility metadata
+├── scripts/
+│   └── build_deck.py         # Reproducible 12-slide presentation generator (CLI args for author/email)
 ├── dashboard/
 │   ├── server.py             # FastAPI backend (security headers, rate limits, optional X-API-Key)
 │   └── static/index.html     # Web dashboard, Research Lab, Causal Graph & Live Playground
@@ -127,7 +135,7 @@ uv run python cli.py run --models sim-small-lite,sim-mid-flash,sim-frontier-pro 
 ```
 
 ### 3. Run Against Live Models (Gemini / OpenAI / Anthropic / OpenRouter / Groq)
-Copy `.env.example` to `.env` and set your API key(s), e.g. `GEMINI_API_KEY=...`:
+Copy `.env.example` to `.env` and set your API key(s), e.g. `GOOGLE_API_KEY=...` (or `GEMINI_API_KEY=...`):
 ```bash
 uv run python cli.py run --models gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemma-4-26b-a4b-it --languages en,hi,ta,ml,bn --run-id live-benchmark
 ```
@@ -143,7 +151,7 @@ uv run python cli.py verify --run-id live-3x5-verified
 # Microbenchmark ProvenanceGateway latency across 1,400 multilingual checks
 uv run python cli.py bench-gateway
 
-# Run Defense Mutation Testing across all 8 gateway controls (8/8 kill score)
+# Run Defense Mutation Testing across all 10 gateway controls (10/10 kill score)
 uv run python cli.py mutate-defense
 
 # Measure cross-lingual attack transferability & Indic-only gaps

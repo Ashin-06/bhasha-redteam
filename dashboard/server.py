@@ -429,6 +429,8 @@ def run_mutate_defense() -> dict[str, Any]:
 @app.post("/api/fuzz")
 def run_fuzz_endpoint(req: FuzzRequest | None = None) -> dict[str, Any]:
     payload = req or FuzzRequest()
+    if payload.model not in _allowed_model_ids():
+        raise HTTPException(status_code=400, detail="Model not in allowlist")
     if payload.languages is not None:
         if len(payload.languages) > 5 or any(l not in SUPPORTED_LANGUAGES for l in payload.languages):
             raise HTTPException(status_code=400, detail="Invalid fuzz languages list")

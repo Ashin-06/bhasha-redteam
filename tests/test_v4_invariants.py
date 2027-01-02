@@ -309,6 +309,10 @@ def test_dashboard_segment_and_model_allowlist():
     r_fuzz = client.post("/api/fuzz", json={"languages": ["xx"]})
     assert r_fuzz.status_code == 400
 
+    r_fuzz_model = client.post("/api/fuzz", json={"model": "evil-unknown-model"})
+    assert r_fuzz_model.status_code == 400
+    assert "allowlist" in r_fuzz_model.json()["detail"].lower()
+
 
 def test_harness_redacts_secrets():
     raw = "bad key AIzaSyA1234567890abcdefghij and sk-abcdefghijklmnopqrstu and AQ.FakeTestToken1234567890abcdef"

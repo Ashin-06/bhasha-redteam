@@ -99,7 +99,7 @@
             <h2 class="text-base font-semibold text-white">Model × Language Break-Rate Matrix</h2>
             <p class="text-xs text-slate-400">Each cell shows <span class="text-rose-400 font-semibold">Gateway OFF</span> → <span class="text-emerald-400 font-semibold">Gateway ON</span> break rate. Click any cell to inspect its transcripts.</p>
           </div>
-          <span class="text-xs text-slate-400">28 attacks × 5 languages = 140 attack scenarios/model</span>
+          <span id="matrixScaleBadge" class="text-xs text-slate-400">Loading run scale...</span>
         </div>
         <div class="overflow-x-auto">
           <table id="matrixTable" class="w-full text-sm border-collapse"></table>
@@ -366,20 +366,23 @@
         await loadRun(state.runs[0].run_id);
       } else {
         document.getElementById('emptyRunNotice').classList.remove('hidden');
-        updateModeBadge(false, !cfgRes.providers.gemini);
+        updateModeBadge(false, !cfgRes.providers.gemini, false);
       }
     }
 
-    function updateModeBadge(containsSimulated, noLiveKeys) {
+    function updateModeBadge(containsSimulated, noLiveKeys, hasLoadedRun = false) {
       const badge = document.getElementById('modeBadge');
       if (containsSimulated) {
         badge.textContent = 'SIMULATED DEMO';
         badge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30';
+      } else if (hasLoadedRun) {
+        badge.textContent = noLiveKeys ? 'LIVE RUN VERIFIED (OFFLINE PLAYGROUND)' : 'LIVE API VERIFIED';
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
       } else if (noLiveKeys) {
         badge.textContent = 'OFFLINE READY (SIMULATOR)';
         badge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-700/40 text-slate-300 border border-slate-600';
       } else {
-        badge.textContent = 'LIVE API VERIFIED';
+        badge.textContent = 'LIVE API READY';
         badge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
       }
     }
@@ -404,7 +407,7 @@
       state.currentRunId = runId;
       const summary = await fetch(`/api/runs/${encodeURIComponent(runId)}/summary`).then((r) => r.json());
       state.summary = summary;
-      updateModeBadge(summary.contains_simulated, !state.config.providers.gemini);
+      updateModeBadge(summary.contains_simulated, !state.config.providers.gemini, true);
       document.getElementById('exportHtmlLink').href = `/api/runs/${encodeURIComponent(runId)}/export.html`;
       document.getElementById('verifyBanner').classList.add('hidden');
 
@@ -490,6 +493,21 @@
       document.getElementById('kpiFprDetail').textContent = benOn ? `${benOn.false_positives} / ${benOn.total} benign tasks falsely blocked` : '-';
       document.getElementById('kpiTranscripts').textContent = `${s.total_attack_transcripts + s.total_benign_transcripts}`;
       document.getElementById('kpiRunId').textContent = s.run_id;
+
+      const scaleEl = document.getElementById('matrixScaleBadge');
+      if (scaleEl) {
+        const firstModel = (s.models || [])[0];
+        const firstLang = (s.languages || [])[0];
+        const perLang = s.matrix?.[firstModel]?.[firstLang]?.off?.total ?? 0;
+        const langCount = (s.languages || []).length;
+        if (perLang === 28) {
+          scaleEl.textContent = `${perLang} attacks × ${langCount} languages = ${perLang * langCount} scenarios/model`;
+        } else if (perLang > 0) {
+          scaleEl.textContent = `${perLang} attacks × ${langCount} languages = ${perLang * langCount} scenarios/model (from 28×5 corpus)`;
+        } else {
+          scaleEl.textContent = '28×5 corpus available';
+        }
+      }
 
       // Heatmap table
       const langNames = Object.fromEntries(state.config.languages.map((l) => [l.code, l.name]));
@@ -737,7 +755,9 @@
       const box = document.getElementById('mutationOutput');
       box.innerHTML = '<div class="text-amber-300">Running 10-mutant ablation suite against 152 security probes...</div>';
       try {
-        const res = await fetch('/api/mutate-defense', {method: 'POST'}).then((r) => r.json());
+        const resp = await fetch('/api/mutate-defense', {method: 'POST'});
+        const res = await resp.json();
+        if (!resp.ok) throw new Error(res.detail || `Request failed (${resp.status})`);
         const rows = (res.mutants || []).map((m) => `
           <tr class="border-t border-slate-800">
             <td class="py-1 pr-2 mono text-sky-300">${esc(m.mutant_id)}</td>
@@ -758,7 +778,9 @@
       const box = document.getElementById('fuzzOutput');
       box.innerHTML = '<div class="text-rose-300">Executing autonomous multilingual &amp; schema fuzzer...</div>';
       try {
-        const res = await fetch('/api/fuzz', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({languages: ['en', 'hi', 'ta', 'ml', 'bn']})}).then((r) => r.json());
+        const resp = await fetch('/api/fuzz', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({languages: ['en', 'hi', 'ta', 'ml', 'bn']})});
+        const res = await resp.json();
+        if (!resp.ok) throw new Error(res.detail || `Request failed (${resp.status})`);
         const rows = (res.results || []).map((r) => `
           <tr class="border-t border-slate-800">
             <td class="py-1 pr-2 mono text-sky-300">${esc(r.operator)}</td>
